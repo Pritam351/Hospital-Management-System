@@ -244,6 +244,7 @@ export const createUserAccount = async ({
     "LAB_TECHNICIAN",
     "PHARMACIST",
     "ACCOUNTANT",
+    "PATIENT",
   ];
 
   if (!allowedRoles.includes(role)) {

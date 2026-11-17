@@ -9,16 +9,25 @@ export const writeAuditLog = async (
     return;
   }
 
-  await AuditLog.create({
-    hospitalId,
-    userId: req.user._id,
-    action,
-    resource,
-    resourceId,
-    description,
-    ipAddress: req.ip || null,
-    userAgent: req.get?.("user-agent") || null,
-    requestId: req.id || null,
-    metadata,
-  });
+  try {
+    await AuditLog.create({
+      hospitalId,
+      userId: req.user._id,
+      action,
+      resource,
+      resourceId,
+      description,
+      ipAddress: req.ip || null,
+      userAgent: req.get?.("user-agent") || null,
+      requestId: req.id || null,
+      metadata,
+    });
+  } catch (error) {
+    console.error("Audit log write failed", {
+      action,
+      resource,
+      requestId: req.id,
+      error: error.message,
+    });
+  }
 };

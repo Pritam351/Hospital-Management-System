@@ -6,6 +6,10 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/authRoutes.js";
 import hospitalRoutes from "./modules/hospitals/hospitalRoutes.js";
 import patientRoutes from "./modules/patients/patientRoutes.js";
+import userRoutes from "./modules/users/userRoutes.js";
+import departmentRoutes from "./modules/departments/departmentRoutes.js";
+import staffRoutes from "./modules/staff/staffRoutes.js";
+import doctorRoutes from "./modules/doctors/doctorRoutes.js";
 
 import requestId from "./middleware/requestId.js";
 import requestLogger from "./middleware/requestLogger.js";
@@ -69,6 +73,10 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/hospitals", hospitalRoutes);
 app.use("/api/v1/patients", patientRoutes);
+app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/departments", departmentRoutes);
+app.use("/api/v1/staff", staffRoutes);
+app.use("/api/v1/doctors", doctorRoutes);
 
 // 8. Unknown routes
 app.use(notFound);
