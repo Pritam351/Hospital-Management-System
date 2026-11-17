@@ -10,6 +10,8 @@ import userRoutes from "./modules/users/userRoutes.js";
 import departmentRoutes from "./modules/departments/departmentRoutes.js";
 import staffRoutes from "./modules/staff/staffRoutes.js";
 import doctorRoutes from "./modules/doctors/doctorRoutes.js";
+import scheduleRoutes from "./modules/schedules/scheduleRoutes.js";
+import appointmentRoutes from "./modules/appointments/appointmentRoutes.js";
 
 import requestId from "./middleware/requestId.js";
 import requestLogger from "./middleware/requestLogger.js";
@@ -77,6 +79,8 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/staff", staffRoutes);
 app.use("/api/v1/doctors", doctorRoutes);
+app.use("/api/v1/doctors", scheduleRoutes);
+app.use("/api/v1/appointments", appointmentRoutes);
 
 // 8. Unknown routes
 app.use(notFound);
