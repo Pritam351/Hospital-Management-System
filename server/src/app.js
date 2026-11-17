@@ -15,6 +15,7 @@ import appointmentRoutes from "./modules/appointments/appointmentRoutes.js";
 import encounterRoutes from "./modules/encounters/encounterRoutes.js";
 import medicalRecordRoutes from "./modules/medicalRecords/medicalRecordRoutes.js";
 import prescriptionRoutes from "./modules/prescriptions/prescriptionRoutes.js";
+import laboratoryRoutes from "./modules/laboratory/laboratoryRoutes.js";
 
 import requestId from "./middleware/requestId.js";
 import requestLogger from "./middleware/requestLogger.js";
@@ -87,6 +88,7 @@ app.use("/api/v1/appointments", appointmentRoutes);
 app.use("/api/v1/encounters", encounterRoutes);
 app.use("/api/v1/medical-records", medicalRecordRoutes);
 app.use("/api/v1/prescriptions", prescriptionRoutes);
+app.use("/api/v1/laboratory", laboratoryRoutes);
 
 // 8. Unknown routes
 app.use(notFound);
