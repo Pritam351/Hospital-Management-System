@@ -4,6 +4,8 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
 import authRoutes from "./modules/auth/authRoutes.js";
+import hospitalRoutes from "./modules/hospitals/hospitalRoutes.js";
+import patientRoutes from "./modules/patients/patientRoutes.js";
 
 import requestId from "./middleware/requestId.js";
 import requestLogger from "./middleware/requestLogger.js";
@@ -65,6 +67,8 @@ app.get("/api/v1/health", (req, res) => {
 
 // 7. API routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/hospitals", hospitalRoutes);
+app.use("/api/v1/patients", patientRoutes);
 
 // 8. Unknown routes
 app.use(notFound);
