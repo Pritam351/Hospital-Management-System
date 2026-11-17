@@ -6,12 +6,13 @@ import { validateLogin, validateCreateAccount } from "./authValidation.js";
 
 import authenticate from "../../middleware/authenticate.js";
 import authorize from "../../middleware/authorize.js";
+import authRateLimit from "../../middleware/authRateLimit.js";
 
 const router = express.Router();
 
 // Public authentication routes
-router.post("/login", validateLogin, login);
-router.post("/refresh", refresh);
+router.post("/login", authRateLimit, validateLogin, login);
+router.post("/refresh", authRateLimit, refresh);
 
 // Protected authentication routes
 router.post("/logout", logout);
