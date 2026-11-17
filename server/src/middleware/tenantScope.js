@@ -1,5 +1,3 @@
-
-
 export const buildTenantFilter = (user, additionalFilter = {}) => {
   if (!user) {
     throw new Error("Authenticated user is required");

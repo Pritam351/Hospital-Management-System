@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const departmentSchema = new mongoose.Schema(
@@ -42,10 +41,7 @@ const departmentSchema = new mongoose.Schema(
 );
 
 // A department code must be unique within its hospital.
-departmentSchema.index(
-  { hospitalId: 1, code: 1 },
-  { unique: true }
-);
+departmentSchema.index({ hospitalId: 1, code: 1 }, { unique: true });
 
 const Department = mongoose.model("Department", departmentSchema);
 

@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const doctorProfileSchema = new mongoose.Schema(
@@ -81,14 +80,8 @@ const doctorProfileSchema = new mongoose.Schema(
 );
 
 // A medical registration number must be unique within a hospital.
-doctorProfileSchema.index(
-  { hospitalId: 1, registrationNumber: 1 },
-  { unique: true }
-);
+doctorProfileSchema.index({ hospitalId: 1, registrationNumber: 1 }, { unique: true });
 
-const DoctorProfile = mongoose.model(
-  "DoctorProfile",
-  doctorProfileSchema
-);
+const DoctorProfile = mongoose.model("DoctorProfile", doctorProfileSchema);
 
 export default DoctorProfile;

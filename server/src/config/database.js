@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const connectDB = async () => {
@@ -11,14 +10,9 @@ const connectDB = async () => {
 
     const connection = await mongoose.connect(mongoURI);
 
-    console.log(
-      `MongoDB connected successfully: ${connection.connection.host}`
-    );
+    console.log(`MongoDB connected successfully: ${connection.connection.host}`);
 
-    console.log(
-      `Database name: ${connection.connection.name}`
-    );
-
+    console.log(`Database name: ${connection.connection.name}`);
   } catch (error) {
     console.error("MongoDB connection failed:", error.message);
     process.exit(1);

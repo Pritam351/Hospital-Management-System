@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const staffProfileSchema = new mongoose.Schema(
@@ -59,14 +58,8 @@ const staffProfileSchema = new mongoose.Schema(
 );
 
 // Employee IDs are unique within each hospital.
-staffProfileSchema.index(
-  { hospitalId: 1, employeeId: 1 },
-  { unique: true }
-);
+staffProfileSchema.index({ hospitalId: 1, employeeId: 1 }, { unique: true });
 
-const StaffProfile = mongoose.model(
-  "StaffProfile",
-  staffProfileSchema
-);
+const StaffProfile = mongoose.model("StaffProfile", staffProfileSchema);
 
 export default StaffProfile;

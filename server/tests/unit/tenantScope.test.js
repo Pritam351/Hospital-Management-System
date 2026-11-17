@@ -1,4 +1,3 @@
-
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -49,10 +48,7 @@ test("Super Admin can access platform-wide data", () => {
 });
 
 test("Reject requests without an authenticated user", () => {
-  assert.throws(
-    () => buildTenantFilter(null),
-    /Authenticated user is required/
-  );
+  assert.throws(() => buildTenantFilter(null), /Authenticated user is required/);
 });
 
 test("Reject hospital users without hospital assignment", () => {
@@ -61,8 +57,5 @@ test("Reject hospital users without hospital assignment", () => {
     hospitalId: null,
   };
 
-  assert.throws(
-    () => buildTenantFilter(user),
-    /Hospital access is not assigned/
-  );
+  assert.throws(() => buildTenantFilter(user), /Hospital access is not assigned/);
 });

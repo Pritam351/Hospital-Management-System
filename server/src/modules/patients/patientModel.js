@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const patientSchema = new mongoose.Schema(
@@ -7,7 +6,6 @@ const patientSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Hospital",
       required: [true, "Hospital ID is required"],
-      index: true,
     },
 
     userId: {
@@ -92,9 +90,18 @@ const patientSchema = new mongoose.Schema(
 );
 
 // Each hospital must have unique patient MRNs.
+patientSchema.index({ hospitalId: 1, mrn: 1 }, { unique: true });
+
+// A portal account can be linked to only one patient profile.
+// Unlinked patient records are allowed.
 patientSchema.index(
-  { hospitalId: 1, mrn: 1 },
-  { unique: true }
+  { userId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      userId: { $type: "objectId" },
+    },
+  }
 );
 
 const Patient = mongoose.model("Patient", patientSchema);

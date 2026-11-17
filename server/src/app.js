@@ -1,30 +1,75 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import morgan from "morgan";
+import cookieParser from "cookie-parser";
+
+import authRoutes from "./modules/auth/authRoutes.js";
+
+import requestId from "./middleware/requestId.js";
+import requestLogger from "./middleware/requestLogger.js";
+import notFound from "./middleware/notFound.js";
+import errorHandler from "./middleware/errorHandler.js";
 
 const app = express();
 
-// Security middleware
+// If deployed behind a trusted reverse proxy, configure trust proxy
+// explicitly for that deployment. Do not enable it indiscriminately.
+
+// 1. Request tracking
+app.use(requestId);
+
+// 2. Security headers
 app.use(helmet());
 
-// Request logging
-app.use(morgan("dev"));
+// 3. CORS allowlist
+const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-// CORS configuration
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Requests without an Origin header include server-to-server calls.
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
 
-// Parse incoming JSON
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
+    exposedHeaders: ["X-Request-ID"],
+  })
+);
+
+// 4. Request logging
+app.use(requestLogger);
+
+// 5. Request parsers
 app.use(express.json({ limit: "10kb" }));
+app.use(express.urlencoded({ extended: false, limit: "10kb" }));
+app.use(cookieParser());
 
-// API health check
+// 6. Health check
 app.get("/api/v1/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "MEDCORE HMS API is running",
     environment: process.env.NODE_ENV || "development",
+    requestId: req.id,
+    timestamp: new Date().toISOString(),
   });
 });
+
+// 7. API routes
+app.use("/api/v1/auth", authRoutes);
+
+// 8. Unknown routes
+app.use(notFound);
+
+// 9. Central error handler — must remain last
+app.use(errorHandler);
 
 export default app;

@@ -1,0 +1,147 @@
+export const PERMISSIONS = Object.freeze({
+  // Platform and hospital management
+  HOSPITAL_CREATE: "hospital:create",
+  HOSPITAL_VERIFY: "hospital:verify",
+  PLATFORM_CONFIGURE: "platform:configure",
+  GLOBAL_ANALYTICS_VIEW: "analytics:global:view",
+
+  HOSPITAL_SETTINGS_MANAGE: "hospital:settings:manage",
+  BRANCH_MANAGE: "branch:manage",
+  DEPARTMENT_MANAGE: "department:manage",
+  STAFF_MANAGE: "staff:manage",
+  ROLE_PERMISSIONS_MANAGE: "role-permissions:manage",
+  HOSPITAL_ANALYTICS_VIEW: "analytics:hospital:view",
+
+  // Patient and appointment operations
+  PATIENT_REGISTER: "patient:register",
+  PATIENT_SEARCH: "patient:search",
+  PATIENT_DEMOGRAPHICS_UPDATE: "patient:demographics:update",
+  PATIENT_OWN_RECORDS_VIEW: "patient:own-records:view",
+
+  APPOINTMENT_CREATE: "appointment:create",
+  APPOINTMENT_CHECK_IN: "appointment:check-in",
+  APPOINTMENT_ASSIGNED_VIEW: "appointment:assigned:view",
+  APPOINTMENT_OWN_VIEW: "appointment:own:view",
+
+  // Clinical operations
+  ENCOUNTER_START: "encounter:start",
+  CLINICAL_HISTORY_ASSIGNED_VIEW: "clinical-history:assigned:view",
+  DIAGNOSIS_CREATE: "diagnosis:create",
+  CLINICAL_NOTES_CREATE: "clinical-notes:create",
+  PRESCRIPTION_CREATE: "prescription:create",
+  LAB_ORDER_CREATE: "lab-order:create",
+  LAB_RESULT_REVIEW: "lab-result:review",
+
+  // Nursing operations
+  VITALS_RECORD: "vitals:record",
+  NURSING_NOTES_CREATE: "nursing-notes:create",
+  MEDICATION_ADMINISTER: "medication:administer",
+
+  // Laboratory operations
+  LAB_ORDER_RECEIVE: "lab-order:receive",
+  LAB_SAMPLE_UPDATE: "lab-sample:update",
+  LAB_RESULT_ENTER: "lab-result:enter",
+  LAB_REPORT_UPLOAD: "lab-report:upload",
+  LAB_REPORT_SUBMIT: "lab-report:submit",
+  LAB_REPORT_APPROVE: "lab-report:approve",
+
+  // Pharmacy operations
+  PHARMACY_INVENTORY_MANAGE: "pharmacy:inventory:manage",
+  PRESCRIPTION_VERIFY: "prescription:verify",
+  MEDICATION_DISPENSE: "medication:dispense",
+
+  // Finance operations
+  INVOICE_CREATE: "invoice:create",
+  INVOICE_FINALIZE: "invoice:finalize",
+  PAYMENT_RECORD: "payment:record",
+  PAYMENT_RECONCILE: "payment:reconcile",
+  FINANCIAL_REPORT_VIEW: "financial-report:view",
+  INSURANCE_CLAIM_MANAGE: "insurance-claim:manage",
+
+  // Patient portal
+  RELEASED_RECORDS_VIEW: "released-records:view",
+  OWN_PRESCRIPTIONS_VIEW: "prescriptions:own:view",
+  OWN_LAB_REPORTS_VIEW: "lab-reports:own:view",
+  OWN_INVOICES_VIEW: "invoices:own:view",
+  OWN_PAYMENTS_MANAGE: "payments:own:manage",
+});
+
+// Default role-to-permission assignments.
+// Resource ownership and hospital scope must still be checked separately.
+export const ROLE_PERMISSIONS = Object.freeze({
+  SUPER_ADMIN: [
+    PERMISSIONS.HOSPITAL_CREATE,
+    PERMISSIONS.HOSPITAL_VERIFY,
+    PERMISSIONS.PLATFORM_CONFIGURE,
+    PERMISSIONS.GLOBAL_ANALYTICS_VIEW,
+  ],
+
+  HOSPITAL_ADMIN: [
+    PERMISSIONS.HOSPITAL_SETTINGS_MANAGE,
+    PERMISSIONS.BRANCH_MANAGE,
+    PERMISSIONS.DEPARTMENT_MANAGE,
+    PERMISSIONS.STAFF_MANAGE,
+    PERMISSIONS.ROLE_PERMISSIONS_MANAGE,
+    PERMISSIONS.HOSPITAL_ANALYTICS_VIEW,
+  ],
+
+  DOCTOR: [
+    PERMISSIONS.APPOINTMENT_ASSIGNED_VIEW,
+    PERMISSIONS.CLINICAL_HISTORY_ASSIGNED_VIEW,
+    PERMISSIONS.ENCOUNTER_START,
+    PERMISSIONS.DIAGNOSIS_CREATE,
+    PERMISSIONS.CLINICAL_NOTES_CREATE,
+    PERMISSIONS.PRESCRIPTION_CREATE,
+    PERMISSIONS.LAB_ORDER_CREATE,
+    PERMISSIONS.LAB_RESULT_REVIEW,
+  ],
+
+  NURSE: [
+    PERMISSIONS.APPOINTMENT_ASSIGNED_VIEW,
+    PERMISSIONS.CLINICAL_HISTORY_ASSIGNED_VIEW,
+    PERMISSIONS.VITALS_RECORD,
+    PERMISSIONS.NURSING_NOTES_CREATE,
+    PERMISSIONS.MEDICATION_ADMINISTER,
+  ],
+
+  RECEPTIONIST: [
+    PERMISSIONS.PATIENT_REGISTER,
+    PERMISSIONS.PATIENT_SEARCH,
+    PERMISSIONS.PATIENT_DEMOGRAPHICS_UPDATE,
+    PERMISSIONS.APPOINTMENT_CREATE,
+    PERMISSIONS.APPOINTMENT_CHECK_IN,
+    PERMISSIONS.INVOICE_CREATE,
+  ],
+
+  LAB_TECHNICIAN: [
+    PERMISSIONS.LAB_ORDER_RECEIVE,
+    PERMISSIONS.LAB_SAMPLE_UPDATE,
+    PERMISSIONS.LAB_RESULT_ENTER,
+    PERMISSIONS.LAB_REPORT_UPLOAD,
+    PERMISSIONS.LAB_REPORT_SUBMIT,
+  ],
+
+  PHARMACIST: [
+    PERMISSIONS.PHARMACY_INVENTORY_MANAGE,
+    PERMISSIONS.PRESCRIPTION_VERIFY,
+    PERMISSIONS.MEDICATION_DISPENSE,
+  ],
+
+  ACCOUNTANT: [
+    PERMISSIONS.INVOICE_FINALIZE,
+    PERMISSIONS.PAYMENT_RECORD,
+    PERMISSIONS.PAYMENT_RECONCILE,
+    PERMISSIONS.FINANCIAL_REPORT_VIEW,
+    PERMISSIONS.INSURANCE_CLAIM_MANAGE,
+  ],
+
+  PATIENT: [
+    PERMISSIONS.PATIENT_OWN_RECORDS_VIEW,
+    PERMISSIONS.APPOINTMENT_OWN_VIEW,
+    PERMISSIONS.RELEASED_RECORDS_VIEW,
+    PERMISSIONS.OWN_PRESCRIPTIONS_VIEW,
+    PERMISSIONS.OWN_LAB_REPORTS_VIEW,
+    PERMISSIONS.OWN_INVOICES_VIEW,
+    PERMISSIONS.OWN_PAYMENTS_MANAGE,
+  ],
+});
