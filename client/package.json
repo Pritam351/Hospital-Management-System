@@ -1,0 +1,12 @@
+{
+  "name": "medcore-public-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config viteConfig.js",
+    "build": "vite build --config viteConfig.js",
+    "preview": "vite preview --config viteConfig.js"
+  },
+  "devDependencies": { "vite": "^7.0.0" }
+}
