@@ -18,6 +18,7 @@ import prescriptionRoutes from "./modules/prescriptions/prescriptionRoutes.js";
 import laboratoryRoutes from "./modules/laboratory/laboratoryRoutes.js";
 import pharmacyRoutes from "./modules/pharmacy/pharmacyRoutes.js";
 import billingRoutes from "./modules/billing/billingRoutes.js";
+import publicRoutes from "./modules/public/publicRoutes.js";
 
 import requestId from "./middleware/requestId.js";
 import requestLogger from "./middleware/requestLogger.js";
@@ -78,6 +79,7 @@ app.get("/api/v1/health", (req, res) => {
 });
 
 // 7. API routes
+app.use("/api/v1/public", publicRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/hospitals", hospitalRoutes);
 app.use("/api/v1/patients", patientRoutes);
