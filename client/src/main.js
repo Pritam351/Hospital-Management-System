@@ -13,6 +13,7 @@ import {
   login } from "./pages/public/pages.js";
 import { publicApi } from "./core/api/publicApi.js";
 import { empty, unavailable } from "./components/public/States.js";
+import { route as portalRoute } from "./app/portal.js";
 
 const app = document.querySelector("#app");
 const pageFor = (path) => {
@@ -48,5 +49,17 @@ const initializePage = (path) => {
   const hospital = path.match(/^\/hospitals\/([^/]+)$/); if (hospital) setupDetail("hospital", hospital[1]);
   const doctor = path.match(/^\/doctors\/([^/]+)$/); if (doctor) setupDetail("doctor", doctor[1]);
 };
-const render = () => { const path = location.pathname; app.innerHTML = `${header(path)}<main>${pageFor(path)}</main>${footer()}`; document.querySelectorAll("[data-link]").forEach((link) => link.addEventListener("click", (event) => { const href = link.getAttribute("href"); if (!href?.startsWith("/")) return; event.preventDefault(); history.pushState({}, "", href); render(); })); document.querySelector(".menu-toggle")?.addEventListener("click", () => document.querySelector(".site-nav").classList.toggle("open")); initializePage(path); };
+const render = () => {
+  const path = location.pathname;
+  if (path === "/login" || path.startsWith("/app")) {
+    portalRoute().catch(() => {
+      app.innerHTML = '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
+    });
+    return;
+  }
+  app.innerHTML = `${header(path)}<main>${pageFor(path)}</main>${footer()}`;
+  document.querySelectorAll("[data-link]").forEach((link) => link.addEventListener("click", (event) => { const href = link.getAttribute("href"); if (!href?.startsWith("/")) return; event.preventDefault(); history.pushState({}, "", href); render(); }));
+  document.querySelector(".menu-toggle")?.addEventListener("click", () => document.querySelector(".site-nav").classList.toggle("open"));
+  initializePage(path);
+};
 window.addEventListener("popstate", render); render();

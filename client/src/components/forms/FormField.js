@@ -1,0 +1,3 @@
+const esc = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+export const field = ({ name, label, type = "text", required = false, value = "", options }) =>
+  `<label class="admin-field"><span>${label}${required ? ' <b aria-hidden="true">*</b>' : ""}</span>${options ? `<select name="${name}" ${required ? "required" : ""}>${options.map((option) => `<option value="${esc(option.value)}">${esc(option.label)}</option>`).join("")}</select>` : type === "textarea" ? `<textarea name="${name}" ${required ? "required" : ""}>${esc(value)}</textarea>` : `<input name="${name}" type="${type}" value="${esc(value)}" ${required ? "required" : ""} />`}</label>`;

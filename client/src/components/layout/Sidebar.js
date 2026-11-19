@@ -1,0 +1,3 @@
+import { navigationFor, roleLabel } from "../../config/rolesConfig.js";
+
+export const adminSidebar = (user, current) => `<aside class="admin-sidebar" id="admin-sidebar"><a class="admin-brand" href="/app/overview" data-admin-link><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><nav aria-label="Portal navigation"><p class="nav-label">${roleLabel(user.role)}</p>${navigationFor(user.role).map(([route, label]) => `<a href="/app/${route}" data-admin-link class="${current === route ? "active" : ""}">${label}</a>`).join("")}</nav><div class="sidebar-account"><strong>${user.name || "MEDCORE user"}</strong><span>${roleLabel(user.role)}</span><button data-sign-out>Sign out</button></div></aside>`;

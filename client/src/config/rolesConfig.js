@@ -1,0 +1,18 @@
+const entries = {
+  SUPER_ADMIN: [
+    ["overview", "Platform overview"], ["hospitals", "Hospitals"], ["users", "Users"],
+  ],
+  HOSPITAL_ADMIN: [
+    ["overview", "Hospital overview"], ["departments", "Departments"], ["doctors", "Doctors"], ["staff", "Staff"],
+    ["appointments", "Appointments"], ["patients", "Patients"], ["laboratory", "Laboratory"],
+    ["pharmacy", "Pharmacy"], ["billing", "Billing"],
+  ],
+  RECEPTIONIST: [["overview", "Reception"], ["patients", "Patients"], ["appointments", "Appointments"], ["billing", "Billing"]],
+  DOCTOR: [["overview", "Today"], ["appointments", "Appointments"], ["patients", "Patients"], ["encounters", "Encounters"], ["prescriptions", "Prescriptions"], ["laboratory", "Laboratory"]],
+  NURSE: [["overview", "Nursing"], ["appointments", "Appointments"], ["patients", "Patients"], ["encounters", "Encounters"], ["laboratory", "Laboratory"]],
+  LAB_TECHNICIAN: [["overview", "Laboratory"], ["laboratory", "Laboratory"]],
+  PHARMACIST: [["overview", "Pharmacy"], ["pharmacy", "Pharmacy"], ["prescriptions", "Prescriptions"]],
+  ACCOUNTANT: [["overview", "Billing"], ["billing", "Billing"], ["payments", "Payments"]],
+};
+export const navigationFor = (role) => entries[role] || [];
+export const roleLabel = (role) => (role || "").split("_").map((word) => word[0] + word.slice(1).toLowerCase()).join(" ");
