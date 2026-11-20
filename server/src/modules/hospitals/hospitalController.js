@@ -37,6 +37,9 @@ export const listHospitals = async (req, res, next) => {
 
 export const getHospital = async (req, res, next) => {
   try {
+    if (req.user.role === "HOSPITAL_ADMIN" && String(req.user.hospitalId) !== req.params.id) {
+      throw httpError(403, "Access restricted to assigned hospital");
+    }
     const hospital = await Hospital.findById(req.params.id);
     if (!hospital) {
       throw httpError(404, "Hospital not found");
@@ -49,6 +52,14 @@ export const getHospital = async (req, res, next) => {
 
 export const updateHospital = async (req, res, next) => {
   try {
+    if (req.user.role === "HOSPITAL_ADMIN") {
+      if (String(req.user.hospitalId) !== req.params.id) {
+        throw httpError(403, "Access restricted to assigned hospital");
+      }
+      if ("isActive" in req.body) {
+        throw httpError(403, "Hospital Admin cannot modify hospital active status");
+      }
+    }
     const hospital = await Hospital.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,

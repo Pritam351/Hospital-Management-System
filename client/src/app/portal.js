@@ -2,15 +2,26 @@ import { dashboardLayout } from "../components/layout/DashboardLayout.js";
 import { dataTable } from "../components/common/Table.js";
 import { loader } from "../components/common/Loader.js";
 import { searchBar } from "../components/common/SearchBar.js";
-import { showToast } from "../components/common/Toast.js";
+import { showToast } from "../../src/components/common/Toast.js";
 import { field } from "../components/forms/FormField.js";
 import { api } from "../core/api/apiClient.js";
 import { currentUser, signIn, signOut } from "../core/auth/authService.js";
 import { clearSession, getSessionUser } from "../core/auth/sessionService.js";
-import { navigationFor } from "../config/rolesConfig.js";
+import { navigationFor, roleLabel } from "../config/rolesConfig.js";
+
+// Specialized workflow modules
+import { renderHospitalProfile, bindHospitalProfile } from "../modules/hospital/hospitalProfile.js";
+import { renderDepartmentsView, bindDepartmentsView } from "../modules/departments/departmentManagement.js";
+import { renderDoctorsView, bindDoctorsView } from "../modules/doctors/doctorManagement.js";
+import { renderStaffView, bindStaffView } from "../modules/staff/staffManagement.js";
+import { renderScheduleView, bindScheduleView } from "../modules/schedules/scheduleManagement.js";
+import { renderAppointmentsView, bindAppointmentsView } from "../modules/appointments/appointmentManagement.js";
+import { renderPatientsView, bindPatientsView } from "../modules/patients/patientManagement.js";
+import { renderWaitingQueueView, bindWaitingQueueView } from "../modules/queue/waitingQueue.js";
 
 const app = document.querySelector("#app");
-const esc = (value = "") => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+const esc = (value = "") => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+
 const moduleConfig = {
   hospitals: { title: "Hospitals", path: "/hospitals", key: "hospitals", roles: ["SUPER_ADMIN"], columns: [["name", "Hospital"], ["code", "Code"], ["status", "Status", true], ["isActive", "Active", true]], form: [["name", "Hospital name", true], ["code", "Hospital code", true], ["email", "Email", true, "email"], ["phone", "Phone", true]] },
   users: { title: "Users", path: "/users", key: "users", roles: ["SUPER_ADMIN", "HOSPITAL_ADMIN"], columns: [["name", "Name"], ["email", "Email"], ["role", "Role", true], ["isActive", "Active", true]] },
@@ -31,10 +42,11 @@ const valueAt = (row, path) => path.split(".").reduce((value, key) => value?.[ke
 const normalise = (row, columns) => Object.fromEntries(columns.map(([key]) => [key, valueAt(row, key)]));
 const noAccess = () => '<section class="admin-state state-error"><h2>Access restricted</h2><p>Your assigned role does not have access to this module.</p></section>';
 const pageHeading = (title, description, action = "") => `<section class="page-heading"><div><h2>${esc(title)}</h2><p>${esc(description)}</p></div>${action}</section>`;
+
 const dashboardCopy = {
   SUPER_ADMIN: ["Platform overview", "Review platform-level hospitals and permitted user accounts."],
-  HOSPITAL_ADMIN: ["Hospital overview", "Review live operational lists for your hospital only."],
-  RECEPTIONIST: ["Reception", "Register patients and manage appointment activity."],
+  HOSPITAL_ADMIN: ["Hospital Administration Overview", "Monitor your hospital's operational capacity, staff accreditation and department activity."],
+  RECEPTIONIST: ["Reception & Front Desk", "Register incoming patients, coordinate appointments and oversee the waiting lobby."],
   DOCTOR: ["Clinical workspace", "Review your appointments and permitted clinical workflows."],
   NURSE: ["Nursing workspace", "Review assigned operational and care-support workflows."],
   LAB_TECHNICIAN: ["Laboratory", "Review laboratory orders and laboratory workflow activity."],
@@ -43,12 +55,139 @@ const dashboardCopy = {
 };
 
 const overview = async (user) => {
+  const [title, description] = dashboardCopy[user.role] || ["Overview", "Review your permitted operational workflows."];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  if (user.role === "HOSPITAL_ADMIN") {
+    let deptCount = "—", docCount = "—", staffCount = "—", apptCount = "—";
+    try {
+      const [d, doc, st, appts] = await Promise.all([
+        api.get("/departments").catch(() => ({ departments: [] })),
+        api.get("/doctors").catch(() => ({ doctors: [] })),
+        api.get("/staff").catch(() => ({ staff: [] })),
+        api.get(`/appointments?date=${todayStr}`).catch(() => ({ appointments: [] })),
+      ]);
+      deptCount = (d.departments || []).length;
+      docCount = (doc.doctors || []).length;
+      staffCount = (st.staff || []).length;
+      apptCount = (appts.appointments || []).length;
+    } catch {
+      // Fallback gracefully
+    }
+
+    return `
+      ${pageHeading(title, description)}
+      <section class="metric-grid">
+        <article class="metric">
+          <span>Active Departments</span>
+          <strong>${deptCount}</strong>
+        </article>
+        <article class="metric">
+          <span>Medical Doctors</span>
+          <strong>${docCount}</strong>
+        </article>
+        <article class="metric">
+          <span>Hospital Staff</span>
+          <strong>${staffCount}</strong>
+        </article>
+        <article class="metric">
+          <span>Today's Appointments</span>
+          <strong>${apptCount}</strong>
+        </article>
+      </section>
+
+      <div class="card-grid">
+        <article class="profile-card">
+          <h3>Hospital Administrative Shortcuts</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 16px;">Direct access to core administrative functions for this hospital tenant.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <a href="/app/hospital" data-admin-link class="admin-button primary" style="text-decoration:none;display:inline-flex;align-items:center;">Hospital Profile</a>
+            <a href="/app/departments" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Departments</a>
+            <a href="/app/doctors" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Doctors</a>
+            <a href="/app/staff" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Staff</a>
+            <a href="/app/schedules" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Doctor Schedules</a>
+          </div>
+        </article>
+
+        <article class="profile-card">
+          <h3>Tenant Isolation & Security Notice</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 8px;">
+            You are operating under Hospital Administrator scope. Data visibility is strictly confined to your registered hospital (<code>${esc(user.hospitalId || "Assigned tenant")}</code>).
+          </p>
+          <p style="color:var(--muted);font-size:13px;margin:0;">
+            Platform-level actions such as creating Super Admin accounts or cross-tenant inspection are strictly rejected by the backend security policies.
+          </p>
+        </article>
+      </div>
+    `;
+  }
+
+  if (user.role === "RECEPTIONIST") {
+    let patientCount = "—", todayCount = "—", waitingCount = "—", checkedCount = "—";
+    try {
+      const [pat, appts] = await Promise.all([
+        api.get("/patients").catch(() => ({ patients: [] })),
+        api.get(`/appointments?date=${todayStr}`).catch(() => ({ appointments: [] })),
+      ]);
+      const apptList = appts.appointments || [];
+      patientCount = (pat.patients || []).length;
+      todayCount = apptList.length;
+      waitingCount = apptList.filter((a) => a.status === "CHECKED_IN").length;
+      checkedCount = apptList.filter((a) => a.status === "COMPLETED").length;
+    } catch {
+      // Fallback gracefully
+    }
+
+    return `
+      ${pageHeading(title, description)}
+      <section class="metric-grid">
+        <article class="metric">
+          <span>Registered Patients</span>
+          <strong>${patientCount}</strong>
+        </article>
+        <article class="metric">
+          <span>Today's Total Visits</span>
+          <strong>${todayCount}</strong>
+        </article>
+        <article class="metric" style="border-left:3px solid var(--warning);">
+          <span style="color:var(--warning);font-weight:600;">Waiting in Lobby</span>
+          <strong style="color:var(--warning);">${waitingCount}</strong>
+        </article>
+        <article class="metric" style="border-left:3px solid var(--success);">
+          <span style="color:var(--success);font-weight:600;">Completed Visits</span>
+          <strong style="color:var(--success);">${checkedCount}</strong>
+        </article>
+      </section>
+
+      <div class="card-grid">
+        <article class="profile-card">
+          <h3>Reception Quick Actions</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 16px;">Core front-desk operations for welcoming patients and scheduling consultations.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <a href="/app/patients" data-admin-link class="admin-button primary" style="text-decoration:none;display:inline-flex;align-items:center;">Register / Search Patients</a>
+            <a href="/app/appointments" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Book / View Appointments</a>
+            <a href="/app/queue" data-admin-link class="admin-button secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Waiting Queue</a>
+          </div>
+        </article>
+
+        <article class="profile-card">
+          <h3>Reception Operational Protocol</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 8px;">
+            1. Look up patient by MRN or phone number before creating a duplicate record.<br />
+            2. When an existing patient arrives, click <strong>Check-in</strong> to place them in the waiting queue.<br />
+            3. Use the doctor availability slot checker when booking to prevent conflicting bookings.
+          </p>
+        </article>
+      </div>
+    `;
+  }
+
+  // Generic fallback overview
   const allowed = navigationFor(user.role).filter(([route]) => route !== "overview").map(([route]) => route).filter((route) => moduleConfig[route]);
   const result = await Promise.all(allowed.slice(0, 4).map(async (route) => {
     const config = moduleConfig[route];
     try { const data = await api.get(config.path); return { label: config.title, value: (data[config.key] || []).length }; } catch { return { label: config.title, value: "—" }; }
   }));
-  const [title, description] = dashboardCopy[user.role] || ["Overview", "Review your permitted operational workflows."];
   return `${pageHeading(title, description)}<section class="metric-grid">${result.map((item) => `<article class="metric"><span>${esc(item.label)}</span><strong>${item.value}</strong></article>`).join("")}</section><section class="admin-note"><h3>Use the navigation to continue</h3><p>Only modules authorized for your current role are shown. Counts are not displayed when a service is unavailable.</p></section>`;
 };
 
@@ -58,19 +197,6 @@ const renderModule = (config, rows) => {
   const form = config.form ? `<details class="create-panel"><summary>Add ${config.title.slice(0, -1)}</summary><form data-create-module="${config.title}" class="admin-form">${config.form.map(([name, label, required, type]) => field({ name, label, required, type })).join("")}<div class="form-actions"><button class="admin-button primary">Save</button></div></form></details>` : "";
   return `${pageHeading(config.title, "Search and review records permitted for your role.")}${form}<section class="data-panel">${searchBar(`Search ${config.title.toLowerCase()}`)}<div data-table-content>${dataTable({ columns, rows: flatRows })}</div></section>`;
 };
-
-const appointmentForm = (patients, doctors) => `<details class="create-panel"><summary>Book appointment</summary><form data-appointment-form class="admin-form"><label class="admin-field"><span>Patient <b aria-hidden="true">*</b></span><select name="patientId" required><option value="">Select patient</option>${patients.map((patient) => `<option value="${patient._id}">${esc(`${patient.mrn} — ${patient.firstName} ${patient.lastName || ""}`)}</option>`).join("")}</select></label><label class="admin-field"><span>Doctor <b aria-hidden="true">*</b></span><select name="doctorId" required><option value="">Select approved doctor</option>${doctors.filter((doctor) => doctor.isActive && doctor.approvalStatus === "APPROVED").map((doctor) => `<option value="${doctor._id}">${esc(`${doctor.userId?.name || "Doctor"} — ${doctor.specialisation}`)}</option>`).join("")}</select></label>${field({ name: "startAt", label: "Appointment start", type: "datetime-local", required: true })}${field({ name: "reason", label: "Reason for visit", type: "textarea" })}<div class="form-actions"><button class="admin-button primary">Book appointment</button></div></form></details>`;
-
-const bindAppointmentForm = () => document.querySelector("[data-appointment-form]")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
-  data.startAt = new Date(data.startAt).toISOString();
-  try {
-    await api.post("/appointments", data);
-    showToast("Appointment booked.");
-    route();
-  } catch (error) { showToast(error.message, "error"); }
-});
 
 const bindModule = (config, rows) => {
   const search = document.querySelector("[data-table-search]");
@@ -93,50 +219,227 @@ const bindModule = (config, rows) => {
 };
 
 const loginView = () => `<main class="auth-page"><section class="auth-panel"><a class="admin-brand" href="/"><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><h1>Sign in</h1><p>Use your hospital-issued account to access operational tools.</p><form data-login class="admin-form"><label class="admin-field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label><label class="admin-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label><p class="field-error" data-login-error></p><button class="admin-button primary">Sign in</button></form></section></main>`;
+
 const bindLogin = () => document.querySelector("[data-login]")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   const error = document.querySelector("[data-login-error]");
   error.textContent = "";
-  try { await signIn(form.get("email"), form.get("password")); history.replaceState({}, "", "/app/overview"); route(); }
-  catch (issue) { error.textContent = issue.message; }
+  try {
+    await signIn(form.get("email"), form.get("password"));
+    history.replaceState({}, "", "/app/overview");
+    route();
+  } catch (issue) {
+    error.textContent = issue.message;
+  }
 });
 
 const bindShell = () => {
   document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () => document.querySelector(".admin-shell")?.classList.toggle("sidebar-open"));
   document.querySelector("[data-sign-out]")?.addEventListener("click", async () => { await signOut(); history.pushState({}, "", "/login"); route(); });
-  document.querySelectorAll("[data-admin-link]").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); history.pushState({}, "", link.getAttribute("href")); route(); }));
+  document.querySelectorAll("[data-admin-link]").forEach((link) => link.addEventListener("click", (event) => {
+    event.preventDefault();
+    history.pushState({}, "", link.getAttribute("href"));
+    route();
+  }));
 };
 
 export const route = async () => {
   const path = location.pathname;
   if (path === "/login") { app.innerHTML = loginView(); bindLogin(); return; }
   if (!path.startsWith("/app")) return false;
+
   let user = getSessionUser();
   if (!user) { app.innerHTML = loginView(); bindLogin(); return true; }
-  try { user = await currentUser(); } catch (error) { if (error.status === 401) { clearSession(); app.innerHTML = loginView(); bindLogin(); return true; } }
+
+  try {
+    user = await currentUser();
+  } catch (error) {
+    if (error.status === 401) {
+      clearSession();
+      app.innerHTML = loginView();
+      bindLogin();
+      return true;
+    }
+  }
+
   const section = path.split("/")[2] || "overview";
   const navigation = navigationFor(user.role).map(([routeName]) => routeName);
-  if (!navigation.includes(section)) { app.innerHTML = dashboardLayout(user, section, "Access restricted", noAccess()); bindShell(); return true; }
-  const config = moduleConfig[section];
+
+  if (!navigation.includes(section)) {
+    app.innerHTML = dashboardLayout(user, section, "Access restricted", noAccess());
+    bindShell();
+    return true;
+  }
+
+  // 1. Overview
   if (section === "overview") {
     app.innerHTML = dashboardLayout(user, section, "Overview", loader("Loading operational data"));
     bindShell();
-    try { document.querySelector(".admin-main").innerHTML = await overview(user); } catch { document.querySelector(".admin-main").innerHTML = '<section class="admin-state state-error"><h2>Overview unavailable</h2><p>Please retry after checking the connection.</p></section>'; }
+    try {
+      document.querySelector(".admin-main").innerHTML = await overview(user);
+      bindShell();
+    } catch {
+      document.querySelector(".admin-main").innerHTML = '<section class="admin-state state-error"><h2>Overview unavailable</h2><p>Please retry after checking the connection.</p></section>';
+    }
     return true;
   }
+
+  // 2. Hospital Profile (Hospital Admin)
+  if (section === "hospital") {
+    app.innerHTML = dashboardLayout(user, section, "Hospital Profile", loader("Loading hospital details"));
+    bindShell();
+    try {
+      if (!user.hospitalId) {
+        document.querySelector(".admin-main").innerHTML = '<section class="admin-state state-error"><h2>No hospital assigned</h2><p>Your user profile has no assigned hospital tenant.</p></section>';
+        return true;
+      }
+      const res = await api.get(`/hospitals/${user.hospitalId}`);
+      document.querySelector(".admin-main").innerHTML = renderHospitalProfile(res.hospital);
+      bindHospitalProfile(res.hospital, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Hospital profile unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 3. Departments Management
+  if (section === "departments") {
+    app.innerHTML = dashboardLayout(user, section, "Departments", loader("Loading departments"));
+    bindShell();
+    try {
+      const res = await api.get("/departments");
+      document.querySelector(".admin-main").innerHTML = renderDepartmentsView(res.departments || []);
+      bindDepartmentsView(res.departments || [], () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Departments unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 4. Doctors Management
+  if (section === "doctors") {
+    app.innerHTML = dashboardLayout(user, section, "Doctors", loader("Loading doctor directory"));
+    bindShell();
+    try {
+      const [docRes, deptRes] = await Promise.all([
+        api.get("/doctors"),
+        api.get("/departments").catch(() => ({ departments: [] })),
+      ]);
+      document.querySelector(".admin-main").innerHTML = renderDoctorsView(docRes.doctors || [], deptRes.departments || [], user.role);
+      bindDoctorsView(docRes.doctors || [], deptRes.departments || [], user.role, () => route());
+      bindShell();
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Doctors unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 5. Staff Management
+  if (section === "staff") {
+    app.innerHTML = dashboardLayout(user, section, "Staff", loader("Loading hospital staff"));
+    bindShell();
+    try {
+      const [staffRes, deptRes] = await Promise.all([
+        api.get("/staff"),
+        api.get("/departments").catch(() => ({ departments: [] })),
+      ]);
+      document.querySelector(".admin-main").innerHTML = renderStaffView(staffRes.staff || [], deptRes.departments || []);
+      bindStaffView(staffRes.staff || [], deptRes.departments || [], () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Staff unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 6. Schedule Management
+  if (section === "schedules") {
+    app.innerHTML = dashboardLayout(user, section, "Doctor Schedules", loader("Loading schedules"));
+    bindShell();
+    try {
+      const docRes = await api.get("/doctors");
+      const urlParams = new URLSearchParams(location.search);
+      const selectedDocId = urlParams.get("doctorId");
+      document.querySelector(".admin-main").innerHTML = renderScheduleView(docRes.doctors || [], selectedDocId);
+      bindScheduleView(docRes.doctors || [], selectedDocId);
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Schedules unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 7. Appointments Management
+  if (section === "appointments") {
+    app.innerHTML = dashboardLayout(user, section, "Appointments", loader("Loading appointments"));
+    bindShell();
+    try {
+      const [apptRes, docRes, patRes] = await Promise.all([
+        api.get("/appointments"),
+        api.get("/doctors").catch(() => ({ doctors: [] })),
+        api.get("/patients").catch(() => ({ patients: [] })),
+      ]);
+      document.querySelector(".admin-main").innerHTML = renderAppointmentsView(apptRes.appointments || [], docRes.doctors || [], patRes.patients || [], user.role);
+      bindAppointmentsView(apptRes.appointments || [], docRes.doctors || [], patRes.patients || [], user.role, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Appointments unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 8. Patients Management
+  if (section === "patients") {
+    app.innerHTML = dashboardLayout(user, section, "Patients", loader("Loading patient records"));
+    bindShell();
+    try {
+      const res = await api.get("/patients");
+      document.querySelector(".admin-main").innerHTML = renderPatientsView(res.patients || [], user.role);
+      bindPatientsView(res.patients || [], user.role, () => route(), (patient) => {
+        history.pushState({}, "", "/app/appointments");
+        route();
+      });
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Patients unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 9. Waiting Queue (Receptionist)
+  if (section === "queue") {
+    app.innerHTML = dashboardLayout(user, section, "Waiting Queue", loader("Loading today's queue"));
+    bindShell();
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const apptRes = await api.get(`/appointments?date=${todayStr}`);
+      document.querySelector(".admin-main").innerHTML = renderWaitingQueueView(apptRes.appointments || [], user.role);
+      bindWaitingQueueView(() => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Queue unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 10. Fallback generic module renderer (Laboratory, Pharmacy, Billing, Users, Hospitals for Super Admin, etc.)
+  const config = moduleConfig[section];
+  if (!config) {
+    app.innerHTML = dashboardLayout(user, section, "Unknown module", noAccess());
+    bindShell();
+    return true;
+  }
+
   app.innerHTML = dashboardLayout(user, section, config.title, loader(`Loading ${config.title.toLowerCase()}`));
   bindShell();
   try {
     const data = await api.get(config.path);
-    let workflow = "";
-    if (section === "appointments" && ["HOSPITAL_ADMIN", "RECEPTIONIST"].includes(user.role)) {
-      const [patients, doctors] = await Promise.all([api.get("/patients"), api.get("/doctors")]);
-      workflow = appointmentForm(patients.patients || [], doctors.doctors || []);
-    }
-    document.querySelector(".admin-main").innerHTML = `${workflow}${renderModule(config, data[config.key] || [])}`;
+    document.querySelector(".admin-main").innerHTML = renderModule(config, data[config.key] || []);
     bindModule(config, data[config.key] || []);
-    bindAppointmentForm();
   } catch (error) {
     document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>${esc(config.title)} unavailable</h2><p>${esc(error.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
     document.querySelector("[data-retry]")?.addEventListener("click", route);

@@ -51,8 +51,8 @@ export const listStaff = async (req, res, next) => {
       filter.isActive = req.query.isActive === "true";
     }
     const staff = await StaffProfile.find(filter)
-      .populate("userId", "name email phone role")
-      .populate("departmentId", "name code");
+      .populate("userId", "name email phone role isActive")
+      .populate("departmentId", "name code isActive");
     res.json({ success: true, data: { staff } });
   } catch (error) {
     next(error);
@@ -61,8 +61,8 @@ export const listStaff = async (req, res, next) => {
 export const getStaff = async (req, res, next) => {
   try {
     const staff = await StaffProfile.findOne(scope(req, { _id: req.params.id }))
-      .populate("userId", "name email phone role")
-      .populate("departmentId", "name code");
+      .populate("userId", "name email phone role isActive")
+      .populate("departmentId", "name code isActive");
     if (!staff) {
       throw httpError(404, "Staff profile not found");
     }

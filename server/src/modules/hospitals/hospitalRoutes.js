@@ -17,12 +17,26 @@ import {
 } from "./hospitalValidation.js";
 
 const router = express.Router();
-router.use(authenticate, authorize("SUPER_ADMIN"));
-router.route("/").post(validateHospital, createHospital).get(listHospitals);
+router.use(authenticate);
+router
+  .route("/")
+  .post(authorize("SUPER_ADMIN"), validateHospital, createHospital)
+  .get(authorize("SUPER_ADMIN"), listHospitals);
 router
   .route("/:id")
-  .get(validateObjectId, getHospital)
-  .patch(validateObjectId, validateHospitalUpdate, updateHospital);
-router.patch("/:id/status", validateObjectId, validateHospitalStatus, changeHospitalStatus);
-router.patch("/:id/admin", validateObjectId, assignHospitalAdmin);
+  .get(authorize("SUPER_ADMIN", "HOSPITAL_ADMIN"), validateObjectId, getHospital)
+  .patch(
+    authorize("SUPER_ADMIN", "HOSPITAL_ADMIN"),
+    validateObjectId,
+    validateHospitalUpdate,
+    updateHospital
+  );
+router.patch(
+  "/:id/status",
+  authorize("SUPER_ADMIN"),
+  validateObjectId,
+  validateHospitalStatus,
+  changeHospitalStatus
+);
+router.patch("/:id/admin", authorize("SUPER_ADMIN"), validateObjectId, assignHospitalAdmin);
 export default router;

@@ -53,9 +53,12 @@ export const listDoctors = async (req, res, next) => {
     if (req.query.approvalStatus) {
       filter.approvalStatus = req.query.approvalStatus;
     }
+    if (req.query.isActive !== undefined) {
+      filter.isActive = req.query.isActive === "true";
+    }
     const doctors = await DoctorProfile.find(filter)
-      .populate("userId", "name email phone")
-      .populate("departmentIds", "name code");
+      .populate("userId", "name email phone role isActive")
+      .populate("departmentIds", "name code isActive");
     res.json({ success: true, data: { doctors } });
   } catch (error) {
     next(error);

@@ -126,9 +126,23 @@ export const listAppointments = async (req, res, next) => {
     if (req.query.status) {
       filter.status = req.query.status;
     }
+    if (req.query.doctorId && req.user.role !== "DOCTOR") {
+      filter.doctorId = req.query.doctorId;
+    }
+    if (req.query.date) {
+      const day = req.query.date.slice(0, 10);
+      filter.startAt = {
+        $gte: new Date(`${day}T00:00:00.000Z`),
+        $lt: new Date(`${day}T23:59:59.999Z`),
+      };
+    }
     const appointments = await Appointment.find(filter)
-      .populate("doctorId", "specialisation")
-      .populate("patientId", "firstName lastName mrn")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name email phone" },
+      })
+      .populate("patientId", "firstName lastName mrn phone")
       .sort({ startAt: 1 });
     res.json({ success: true, data: { appointments } });
   } catch (error) {
@@ -137,13 +151,22 @@ export const listAppointments = async (req, res, next) => {
 };
 export const getAppointment = async (req, res, next) => {
   try {
-    const appointment = await Appointment.findOne(scope(req, { _id: req.params.id }));
+    const appointment = await Appointment.findOne(scope(req, { _id: req.params.id }))
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId consultationFee",
+        populate: { path: "userId", select: "name email phone" },
+      })
+      .populate(
+        "patientId",
+        "firstName lastName mrn phone dateOfBirth gender bloodGroup address emergencyContact"
+      );
     if (!appointment) {
       throw httpError(404, "Appointment not found");
     }
     if (req.user.role === "PATIENT") {
       const patient = await Patient.findOne({ userId: req.user._id });
-      if (String(appointment.patientId) !== String(patient?._id)) {
+      if (String(appointment.patientId?._id || appointment.patientId) !== String(patient?._id)) {
         throw httpError(403, "Appointment access denied");
       }
     }
