@@ -218,7 +218,7 @@ const bindModule = (config, rows) => {
   });
 };
 
-const loginView = () => `<main class="auth-page"><section class="auth-panel"><a class="admin-brand" href="/"><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><h1>Sign in</h1><p>Use your hospital-issued account to access operational tools.</p><form data-login class="admin-form"><label class="admin-field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label><label class="admin-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label><p class="field-error" data-login-error></p><button class="admin-button primary">Sign in</button></form></section></main>`;
+const loginView = () => `<main class="auth-page"><section class="auth-panel"><a class="admin-brand" href="/"><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><h1>Sign in</h1><p>Use your hospital-issued account to access operational tools.</p><form data-login class="admin-form"><label class="admin-field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label><label class="admin-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label><p class="field-error" data-login-error></p><button class="admin-button primary">Sign in</button></form></section></main>${toastRegion()}`;
 
 const bindLogin = () => document.querySelector("[data-login]")?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -226,9 +226,10 @@ const bindLogin = () => document.querySelector("[data-login]")?.addEventListener
   const error = document.querySelector("[data-login-error]");
   error.textContent = "";
   try {
-    await signIn(form.get("email"), form.get("password"));
+    const user = await signIn(form.get("email"), form.get("password"));
     history.replaceState({}, "", "/app/overview");
-    route();
+    await route();
+    showToast(`Signed in as ${user.name} (${roleLabel(user.role)})`, "info");
   } catch (issue) {
     error.textContent = issue.message;
   }
@@ -236,7 +237,14 @@ const bindLogin = () => document.querySelector("[data-login]")?.addEventListener
 
 const bindShell = () => {
   document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () => document.querySelector(".admin-shell")?.classList.toggle("sidebar-open"));
-  document.querySelector("[data-sign-out]")?.addEventListener("click", async () => { await signOut(); history.pushState({}, "", "/login"); route(); });
+  document.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
+    const user = getSessionUser();
+    const roleName = user?.role ? roleLabel(user.role) : "User";
+    await signOut();
+    history.pushState({}, "", "/login");
+    await route();
+    showToast(`Signed out successfully (${roleName})`, "neutral");
+  });
   document.querySelectorAll("[data-admin-link]").forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault();
     history.pushState({}, "", link.getAttribute("href"));
@@ -259,6 +267,7 @@ export const route = async () => {
       clearSession();
       app.innerHTML = loginView();
       bindLogin();
+      showToast("Session expired. Please sign in again.", "warning");
       return true;
     }
   }
