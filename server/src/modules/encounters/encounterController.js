@@ -57,7 +57,24 @@ export const listEncounters = async (req, res, next) => {
       f.patientId = patient?._id || null;
       f.status = "SIGNED";
     }
-    const encounters = await Encounter.find(f).sort({ occurredAt: -1 });
+    if (req.query.patientId) {
+      f.patientId = req.query.patientId;
+    }
+    if (req.query.appointmentId) {
+      f.appointmentId = req.query.appointmentId;
+    }
+    if (req.query.status) {
+      f.status = req.query.status;
+    }
+    const encounters = await Encounter.find(f)
+      .populate("patientId", "firstName lastName mrn dateOfBirth gender phone bloodGroup")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("appointmentId", "startAt endAt status reason")
+      .sort({ occurredAt: -1 });
     res.json({ success: true, data: { encounters } });
   } catch (error) {
     next(error);
@@ -65,13 +82,23 @@ export const listEncounters = async (req, res, next) => {
 };
 export const getEncounter = async (req, res, next) => {
   try {
-    const encounter = await Encounter.findOne(scope(req, { _id: req.params.id }));
+    const encounter = await Encounter.findOne(scope(req, { _id: req.params.id }))
+      .populate(
+        "patientId",
+        "firstName lastName mrn dateOfBirth gender phone bloodGroup address emergencyContact"
+      )
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("appointmentId", "startAt endAt status reason");
     if (!encounter) {
       throw httpError(404, "Encounter not found");
     }
     if (req.user.role === "DOCTOR") {
       const doctor = await ownDoctor(req);
-      if (String(encounter.doctorId) !== String(doctor?._id)) {
+      if (String(encounter.doctorId?._id || encounter.doctorId) !== String(doctor?._id)) {
         throw httpError(403, "Encounter access denied");
       }
     }
@@ -108,6 +135,13 @@ export const updateEncounter = async (req, res, next) => {
     }
     Object.assign(encounter, req.body);
     await encounter.save();
+    if (["COMPLETED", "SIGNED"].includes(encounter.status)) {
+      const appointment = await Appointment.findOne(scope(req, { _id: encounter.appointmentId }));
+      if (appointment && appointment.status === "IN_PROGRESS") {
+        appointment.status = "COMPLETED";
+        await appointment.save();
+      }
+    }
     await writeAuditLog(req, {
       hospitalId: encounter.hospitalId,
       action: "ENCOUNTER_UPDATED",

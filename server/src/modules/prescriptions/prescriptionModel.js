@@ -43,6 +43,7 @@ const schema = new mongoose.Schema(
       enum: ["DRAFT", "SIGNED", "ACTIVE", "PARTIALLY_DISPENSED", "DISPENSED", "CANCELLED"],
       default: "DRAFT",
     },
+    notes: { type: String, trim: true, maxlength: 2000, default: "" },
     signedAt: { type: Date, default: null },
   },
   { timestamps: true }

@@ -34,9 +34,53 @@ export const createRecord = async (req, res, next) => {
     next(error);
   }
 };
+export const listRecords = async (req, res, next) => {
+  try {
+    const f = scope(req, {});
+    if (req.user.role === "PATIENT") {
+      const patient = await Patient.findOne({
+        userId: req.user._id,
+        hospitalId: req.user.hospitalId,
+      });
+      f.patientId = patient?._id || null;
+      f.status = "SIGNED";
+    }
+    if (req.query.patientId) {
+      f.patientId = req.query.patientId;
+    }
+    if (req.query.encounterId) {
+      f.encounterId = req.query.encounterId;
+    }
+    if (req.query.status) {
+      f.status = req.query.status;
+    }
+    const records = await MedicalRecord.find(f)
+      .populate("patientId", "firstName lastName mrn dateOfBirth gender bloodGroup")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("encounterId", "encounterNumber occurredAt status chiefComplaint vitals")
+      .populate("amendments.authorId", "name role")
+      .sort({ createdAt: -1 });
+    res.json({ success: true, data: { records } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getRecord = async (req, res, next) => {
   try {
-    const record = await MedicalRecord.findOne(scope(req, { _id: req.params.id }));
+    const record = await MedicalRecord.findOne(scope(req, { _id: req.params.id }))
+      .populate("patientId", "firstName lastName mrn dateOfBirth gender bloodGroup")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("encounterId", "encounterNumber occurredAt status chiefComplaint vitals")
+      .populate("amendments.authorId", "name role");
     if (!record) {
       throw httpError(404, "Medical record not found");
     }

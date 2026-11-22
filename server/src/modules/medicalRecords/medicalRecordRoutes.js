@@ -4,6 +4,7 @@ import authorize from "../../middleware/authorize.js";
 import {
   createRecord,
   getRecord,
+  listRecords,
   updateRecord,
   signRecord,
   amendRecord,
@@ -11,7 +12,10 @@ import {
 import { validateObjectId } from "../hospitals/hospitalValidation.js";
 const router = express.Router();
 router.use(authenticate);
-router.post("/", authorize("DOCTOR"), createRecord);
+router
+  .route("/")
+  .post(authorize("DOCTOR"), createRecord)
+  .get(authorize("HOSPITAL_ADMIN", "DOCTOR", "NURSE", "PATIENT"), listRecords);
 router.get(
   "/:id",
   authorize("HOSPITAL_ADMIN", "DOCTOR", "NURSE", "PATIENT"),

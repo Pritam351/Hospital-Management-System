@@ -18,6 +18,8 @@ import { renderScheduleView, bindScheduleView } from "../modules/schedules/sched
 import { renderAppointmentsView, bindAppointmentsView } from "../modules/appointments/appointmentManagement.js";
 import { renderPatientsView, bindPatientsView } from "../modules/patients/patientManagement.js";
 import { renderWaitingQueueView, bindWaitingQueueView } from "../modules/queue/waitingQueue.js";
+import { renderDoctorDashboard, bindDoctorDashboard } from "../modules/doctorWorkspace/doctorDashboard.js";
+import { renderPrescriptionsView, bindPrescriptionsView } from "../modules/prescriptions/prescriptionManagement.js";
 
 const app = document.querySelector("#app");
 const esc = (value = "") => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -57,6 +59,17 @@ const dashboardCopy = {
 const overview = async (user) => {
   const [title, description] = dashboardCopy[user.role] || ["Overview", "Review your permitted operational workflows."];
   const todayStr = new Date().toISOString().slice(0, 10);
+
+  if (user.role === "DOCTOR") {
+    let appts = [];
+    try {
+      const res = await api.get("/appointments");
+      appts = res.appointments || [];
+    } catch {
+      // Fallback gracefully
+    }
+    return renderDoctorDashboard(appts, user);
+  }
 
   if (user.role === "HOSPITAL_ADMIN") {
     let deptCount = "—", docCount = "—", staffCount = "—", apptCount = "—";
@@ -300,6 +313,10 @@ export const route = async () => {
     bindShell();
     try {
       document.querySelector(".admin-main").innerHTML = await overview(user);
+      if (user.role === "DOCTOR") {
+        const res = await api.get("/appointments").catch(() => ({ appointments: [] }));
+        bindDoctorDashboard(res.appointments || [], user, () => route());
+      }
       bindShell();
     } catch {
       document.querySelector(".admin-main").innerHTML = '<section class="admin-state state-error"><h2>Overview unavailable</h2><p>Please retry after checking the connection.</p></section>';
@@ -443,6 +460,36 @@ export const route = async () => {
       bindWaitingQueueView(() => route());
     } catch (err) {
       document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Queue unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 10. Encounters & Consultations (Doctor Workspace)
+  if (section === "encounters") {
+    app.innerHTML = dashboardLayout(user, section, "Clinical Consultations", loader("Loading clinical encounters"));
+    bindShell();
+    try {
+      const apptRes = await api.get("/appointments");
+      document.querySelector(".admin-main").innerHTML = renderDoctorDashboard(apptRes.appointments || [], user);
+      bindDoctorDashboard(apptRes.appointments || [], user, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Encounters unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 11. Prescriptions Management
+  if (section === "prescriptions") {
+    app.innerHTML = dashboardLayout(user, section, "Prescriptions", loader("Loading prescriptions"));
+    bindShell();
+    try {
+      const res = await api.get("/prescriptions");
+      document.querySelector(".admin-main").innerHTML = renderPrescriptionsView(res.prescriptions || [], user.role);
+      bindPrescriptionsView(res.prescriptions || [], user.role, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Prescriptions unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
       document.querySelector("[data-retry]")?.addEventListener("click", route);
     }
     return true;

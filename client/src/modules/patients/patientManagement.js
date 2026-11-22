@@ -1,5 +1,6 @@
 import { api } from "../../core/api/apiClient.js";
 import { showToast } from "../../components/common/Toast.js";
+import { openEmrHistoryModal } from "../emr/emrHistory.js";
 import { statusBadge } from "../../components/common/Table.js";
 
 const esc = (val = "") => String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -162,6 +163,7 @@ export const renderPatientsTable = (patients = [], role = "RECEPTIONIST") => {
                 <td style="text-align:right">
                   <div class="table-actions" style="justify-content:flex-end;">
                     <button type="button" class="admin-action-btn" data-action="view" data-id="${p._id}">View</button>
+                    ${role === "DOCTOR" ? `<button type="button" class="admin-action-btn" data-action="emr" data-id="${p._id}" title="View Patient EMR History">EMR</button>` : ""}
                     ${canEdit ? `
                       <button type="button" class="admin-action-btn primary" data-action="edit" data-id="${p._id}">Edit</button>
                       <button type="button" class="admin-action-btn success" data-action="book" data-id="${p._id}">Book Appt</button>
@@ -211,6 +213,11 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
         const id = btn.dataset.id;
         const patient = currentList.find((p) => p._id === id);
         if (!patient) return;
+
+        if (action === "emr") {
+          openEmrHistoryModal(modalContainer, id);
+          return;
+        }
 
         if (action === "view") {
           const addr = patient.address || {};

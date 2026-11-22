@@ -52,7 +52,24 @@ export const listPrescriptions = async (req, res, next) => {
     if (req.user.role === "PHARMACIST") {
       f.status = { $in: ["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED"] };
     }
-    const prescriptions = await Prescription.find(f).sort({ createdAt: -1 });
+    if (req.query.patientId) {
+      f.patientId = req.query.patientId;
+    }
+    if (req.query.encounterId) {
+      f.encounterId = req.query.encounterId;
+    }
+    if (req.query.status) {
+      f.status = req.query.status;
+    }
+    const prescriptions = await Prescription.find(f)
+      .populate("patientId", "firstName lastName mrn dateOfBirth gender")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("hospitalId", "name code phone email address")
+      .sort({ createdAt: -1 });
     res.json({ success: true, data: { prescriptions } });
   } catch (error) {
     next(error);
@@ -60,7 +77,14 @@ export const listPrescriptions = async (req, res, next) => {
 };
 export const getPrescription = async (req, res, next) => {
   try {
-    const prescription = await Prescription.findOne(scope(req, { _id: req.params.id }));
+    const prescription = await Prescription.findOne(scope(req, { _id: req.params.id }))
+      .populate("patientId", "firstName lastName mrn dateOfBirth gender bloodGroup address")
+      .populate({
+        path: "doctorId",
+        select: "specialisation registrationNumber userId",
+        populate: { path: "userId", select: "name" },
+      })
+      .populate("hospitalId", "name code phone email address");
     if (!prescription) {
       throw httpError(404, "Prescription not found");
     }
@@ -71,7 +95,7 @@ export const getPrescription = async (req, res, next) => {
       });
       if (
         !["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED", "DISPENSED"].includes(prescription.status) ||
-        String(prescription.patientId) !== String(patient?._id)
+        String(prescription.patientId?._id || prescription.patientId) !== String(patient?._id)
       ) {
         throw httpError(403, "Prescription access denied");
       }
@@ -90,10 +114,16 @@ export const updatePrescription = async (req, res, next) => {
     if (!prescription || !doctor || String(prescription.doctorId) !== String(doctor._id)) {
       throw httpError(403, "Only your draft prescription may be updated");
     }
-    if (Object.keys(req.body).some((key) => key !== "items")) {
-      throw httpError(400, "Only prescription items may be updated");
+    const allowed = ["items", "notes"];
+    if (Object.keys(req.body).some((key) => !allowed.includes(key))) {
+      throw httpError(400, "Only prescription items and notes may be updated");
     }
-    prescription.items = req.body.items;
+    if (req.body.items) {
+      prescription.items = req.body.items;
+    }
+    if (req.body.notes !== undefined) {
+      prescription.notes = req.body.notes;
+    }
     await prescription.save();
     await writeAuditLog(req, {
       hospitalId: prescription.hospitalId,
