@@ -52,7 +52,8 @@ const initializePage = (path) => {
 const render = () => {
   const path = location.pathname;
   if (path === "/login" || path.startsWith("/app")) {
-    portalRoute().catch(() => {
+    portalRoute().catch((error) => {
+      console.error("[MEDCORE] Portal route error:", error?.message || error);
       app.innerHTML = '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
     });
     return;

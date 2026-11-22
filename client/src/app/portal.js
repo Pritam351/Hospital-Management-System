@@ -2,7 +2,7 @@ import { dashboardLayout } from "../components/layout/DashboardLayout.js";
 import { dataTable } from "../components/common/Table.js";
 import { loader } from "../components/common/Loader.js";
 import { searchBar } from "../components/common/SearchBar.js";
-import { showToast } from "../../src/components/common/Toast.js";
+import { showToast, toastRegion } from "../components/common/Toast.js";
 import { field } from "../components/forms/FormField.js";
 import { api } from "../core/api/apiClient.js";
 import { currentUser, signIn, signOut } from "../core/auth/authService.js";
@@ -218,22 +218,33 @@ const bindModule = (config, rows) => {
   });
 };
 
-const loginView = () => `<main class="auth-page"><section class="auth-panel"><a class="admin-brand" href="/"><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><h1>Sign in</h1><p>Use your hospital-issued account to access operational tools.</p><form data-login class="admin-form"><label class="admin-field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label><label class="admin-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label><p class="field-error" data-login-error></p><button class="admin-button primary">Sign in</button></form></section></main>${toastRegion()}`;
+const loginView = () => `<main class="auth-page"><section class="auth-panel"><a class="admin-brand" href="/" data-link><span>+</span><strong>MEDCORE<small>HOSPITAL SYSTEM</small></strong></a><h1>Sign in</h1><p>Use your hospital-issued account to access operational tools.</p><form data-login class="admin-form"><label class="admin-field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label><label class="admin-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label><p class="field-error" data-login-error></p><button class="admin-button primary">Sign in</button></form></section></main>${toastRegion()}`;
 
-const bindLogin = () => document.querySelector("[data-login]")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  const error = document.querySelector("[data-login-error]");
-  error.textContent = "";
-  try {
-    const user = await signIn(form.get("email"), form.get("password"));
-    history.replaceState({}, "", "/app/overview");
-    await route();
-    showToast(`Signed in as ${user.name} (${roleLabel(user.role)})`, "info");
-  } catch (issue) {
-    error.textContent = issue.message;
-  }
-});
+const bindLogin = () => {
+  document.querySelector("[data-login]")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const error = document.querySelector("[data-login-error]");
+    if (error) error.textContent = "";
+    try {
+      const user = await signIn(form.get("email"), form.get("password"));
+      history.replaceState({}, "", "/app/overview");
+      await route();
+      showToast(`Signed in as ${user.name} (${roleLabel(user.role)})`, "info");
+    } catch (issue) {
+      if (error) error.textContent = issue.message;
+    }
+  });
+  document.querySelectorAll("[data-link]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const href = link.getAttribute("href");
+      if (!href?.startsWith("/")) return;
+      event.preventDefault();
+      history.pushState({}, "", href);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  });
+};
 
 const bindShell = () => {
   document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () => document.querySelector(".admin-shell")?.classList.toggle("sidebar-open"));
@@ -263,13 +274,15 @@ export const route = async () => {
   try {
     user = await currentUser();
   } catch (error) {
-    if (error.status === 401) {
-      clearSession();
-      app.innerHTML = loginView();
-      bindLogin();
+    clearSession();
+    app.innerHTML = loginView();
+    bindLogin();
+    if (error?.status === 401) {
       showToast("Session expired. Please sign in again.", "warning");
-      return true;
+    } else {
+      showToast("Session could not be verified. Please sign in.", "warning");
     }
+    return true;
   }
 
   const section = path.split("/")[2] || "overview";
