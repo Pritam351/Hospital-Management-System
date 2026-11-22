@@ -1,4 +1,5 @@
 import { loginUser, refreshUser, logoutUser, createUserAccount } from "./authService.js";
+import DoctorProfile from "../doctors/doctorProfileModel.js";
 
 const cookieOptions = {
   httpOnly: true,
@@ -142,6 +143,40 @@ export const createAccount = async (req, res, next) => {
       role,
       hospitalId,
     });
+
+    if (role === "DOCTOR") {
+      const rawSuffix = user.id
+        .toString()
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .slice(-6)
+        .toUpperCase();
+      let regNo =
+        typeof req.body.registrationNumber === "string" && req.body.registrationNumber.trim()
+          ? req.body.registrationNumber.trim().toUpperCase()
+          : `DOC-${rawSuffix || "000001"}`;
+      let counter = 1;
+      while (
+        await DoctorProfile.exists({ hospitalId: user.hospitalId, registrationNumber: regNo })
+      ) {
+        regNo = `DOC-${rawSuffix || "000001"}-${counter++}`;
+      }
+      const specialisation =
+        typeof req.body.specialisation === "string" && req.body.specialisation.trim()
+          ? req.body.specialisation.trim()
+          : "General Medicine";
+
+      await DoctorProfile.create({
+        hospitalId: user.hospitalId,
+        userId: user.id,
+        registrationNumber: regNo,
+        specialisation,
+        approvalStatus: req.body.approvalStatus || "PENDING",
+        isActive: true,
+      }).catch((err) => {
+        // If profile creation encounters duplicate or error, log notice but do not fail account creation
+        console.warn("[MEDCORE] Doctor profile provisioning notice:", err.message);
+      });
+    }
 
     return res.status(201).json({
       success: true,

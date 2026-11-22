@@ -13,6 +13,48 @@ const checkDepartments = async (req, ids = []) => {
     throw httpError(400, "All departments must belong to this hospital");
   }
 };
+export const syncMissingDoctorProfiles = async (req) => {
+  try {
+    const userScope = scope(req, { role: "DOCTOR" });
+    const doctorUsers = await User.find(userScope).select(
+      "_id name email phone hospitalId isActive"
+    );
+    for (const dUser of doctorUsers) {
+      const exists = await DoctorProfile.exists({ userId: dUser._id });
+      if (!exists) {
+        const rawSuffix = dUser._id
+          .toString()
+          .replace(/[^a-zA-Z0-9]/g, "")
+          .slice(-6)
+          .toUpperCase();
+        let regNo = `DOC-${rawSuffix || "000001"}`;
+        let counter = 1;
+        while (
+          await DoctorProfile.exists({ hospitalId: dUser.hospitalId, registrationNumber: regNo })
+        ) {
+          regNo = `DOC-${rawSuffix || "000001"}-${counter++}`;
+        }
+        await DoctorProfile.create({
+          hospitalId: dUser.hospitalId,
+          userId: dUser._id,
+          registrationNumber: regNo,
+          specialisation: "General Medicine",
+          approvalStatus: "PENDING",
+          isActive: dUser.isActive ?? true,
+        });
+        await writeAuditLog(req, {
+          hospitalId: dUser.hospitalId,
+          action: "DOCTOR_PROFILE_AUTO_PROVISIONED",
+          resource: "DoctorProfile",
+          resourceId: dUser._id,
+        });
+      }
+    }
+  } catch (_err) {
+    // Graceful catch so listDoctors continues safely
+  }
+};
+
 export const createDoctor = async (req, res, next) => {
   try {
     if (
@@ -28,11 +70,35 @@ export const createDoctor = async (req, res, next) => {
       throw httpError(400, "Doctor user account is required");
     }
     await checkDepartments(req, req.body.departmentIds || []);
-    const doctor = await DoctorProfile.create({
-      ...req.body,
-      hospitalId: req.user.hospitalId,
-      registrationNumber: req.body.registrationNumber.toUpperCase(),
-    });
+
+    let doctor = await DoctorProfile.findOne({ userId: user._id });
+    if (doctor) {
+      doctor.registrationNumber = req.body.registrationNumber.trim().toUpperCase();
+      doctor.specialisation = req.body.specialisation.trim();
+      if (req.body.departmentIds) {
+        doctor.departmentIds = req.body.departmentIds;
+      }
+      if (req.body.qualifications) {
+        doctor.qualifications = req.body.qualifications;
+      }
+      if (req.body.experienceYears !== undefined) {
+        doctor.experienceYears = req.body.experienceYears;
+      }
+      if (req.body.consultationFee !== undefined) {
+        doctor.consultationFee = req.body.consultationFee;
+      }
+      if (req.body.bio !== undefined) {
+        doctor.bio = req.body.bio;
+      }
+      await doctor.save();
+    } else {
+      doctor = await DoctorProfile.create({
+        ...req.body,
+        hospitalId: req.user.hospitalId,
+        registrationNumber: req.body.registrationNumber.trim().toUpperCase(),
+      });
+    }
+
     await writeAuditLog(req, {
       hospitalId: doctor.hospitalId,
       action: "DOCTOR_CREATED",
@@ -46,6 +112,8 @@ export const createDoctor = async (req, res, next) => {
 };
 export const listDoctors = async (req, res, next) => {
   try {
+    await syncMissingDoctorProfiles(req);
+
     const filter = scope(req, {});
     if (req.query.specialisation) {
       filter.specialisation = new RegExp(req.query.specialisation, "i");
@@ -59,16 +127,24 @@ export const listDoctors = async (req, res, next) => {
     const doctors = await DoctorProfile.find(filter)
       .populate("userId", "name email phone role isActive")
       .populate("departmentIds", "name code isActive");
-    res.json({ success: true, data: { doctors } });
+
+    const validDoctors = doctors.filter((d) => d.userId !== null && d.userId !== undefined);
+
+    res.json({ success: true, data: { doctors: validDoctors } });
   } catch (error) {
     next(error);
   }
 };
 export const getDoctor = async (req, res, next) => {
   try {
-    const doctor = await DoctorProfile.findOne(scope(req, { _id: req.params.id }))
+    let doctor = await DoctorProfile.findOne(scope(req, { _id: req.params.id }))
       .populate("userId", "name email phone")
       .populate("departmentIds", "name code");
+    if (!doctor) {
+      doctor = await DoctorProfile.findOne(scope(req, { userId: req.params.id }))
+        .populate("userId", "name email phone")
+        .populate("departmentIds", "name code");
+    }
     if (!doctor) {
       throw httpError(404, "Doctor profile not found");
     }
