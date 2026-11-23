@@ -13,6 +13,14 @@ const entries = {
   LAB_TECHNICIAN: [["overview", "Laboratory"], ["laboratory", "Laboratory"]],
   PHARMACIST: [["overview", "Pharmacy"], ["pharmacy", "Pharmacy"], ["prescriptions", "Prescriptions"]],
   ACCOUNTANT: [["overview", "Billing"], ["billing", "Billing"], ["payments", "Payments"]],
+  PATIENT: [
+    ["overview", "My Health"],
+    ["appointments", "My Appointments"],
+    ["records", "Medical Records"],
+    ["prescriptions", "Prescriptions"],
+    ["billing", "Bills & Invoices"],
+    ["profile", "My Profile"],
+  ],
 };
 export const navigationFor = (role) => entries[role] || [];
 export const roleLabel = (role) => (role || "").split("_").map((word) => word[0] + word.slice(1).toLowerCase()).join(" ");

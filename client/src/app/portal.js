@@ -241,7 +241,12 @@ const bindLogin = () => {
     if (error) error.textContent = "";
     try {
       const user = await signIn(form.get("email"), form.get("password"));
-      history.replaceState({}, "", "/app/overview");
+      // PATIENT users go to their own portal; staff users go to /app/overview.
+      if (user.role === "PATIENT") {
+        history.replaceState({}, "", "/patient/overview");
+      } else {
+        history.replaceState({}, "", "/app/overview");
+      }
       await route();
       showToast(`Signed in as ${user.name} (${roleLabel(user.role)})`, "info");
     } catch (issue) {
@@ -295,6 +300,13 @@ export const route = async () => {
     } else {
       showToast("Session could not be verified. Please sign in.", "warning");
     }
+    return true;
+  }
+
+  // PATIENT users must use the patient portal, not the staff portal.
+  if (user.role === "PATIENT") {
+    history.replaceState({}, "", "/patient/overview");
+    window.dispatchEvent(new PopStateEvent("popstate"));
     return true;
   }
 

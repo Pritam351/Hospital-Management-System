@@ -14,6 +14,7 @@ import {
 import { publicApi } from "./core/api/publicApi.js";
 import { empty, unavailable } from "./components/public/States.js";
 import { route as portalRoute } from "./app/portal.js";
+import { patientRoute, renderActivationPage } from "./app/patientPortal.js";
 
 const app = document.querySelector("#app");
 const pageFor = (path) => {
@@ -51,6 +52,21 @@ const initializePage = (path) => {
 };
 const render = () => {
   const path = location.pathname;
+
+  // Patient portal routes — /patient/* and activation page.
+  if (path.startsWith("/patient")) {
+    if (path === "/patient/activate") {
+      renderActivationPage();
+    } else {
+      patientRoute().catch((error) => {
+        console.error("[MEDCORE] Patient portal error:", error?.message || error);
+        app.innerHTML = '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
+      });
+    }
+    return;
+  }
+
+  // Staff portal routes — /login and /app/*.
   if (path === "/login" || path.startsWith("/app")) {
     portalRoute().catch((error) => {
       console.error("[MEDCORE] Portal route error:", error?.message || error);
