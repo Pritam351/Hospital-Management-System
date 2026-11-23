@@ -17,6 +17,7 @@ import { api } from "../core/api/apiClient.js";
 import { currentUser, signOut } from "../core/auth/authService.js";
 import { clearSession, getSessionUser } from "../core/auth/sessionService.js";
 import { roleLabel } from "../config/rolesConfig.js";
+import { API_BASE_URL } from "../config/apiConfig.js";
 
 import { renderPatientOverview } from "../modules/patientPortal/patientOverview.js";
 import { renderPatientProfile, bindPatientProfile } from "../modules/patientPortal/patientProfile.js";
@@ -227,6 +228,7 @@ export const patientRoute = async () => {
  * The token is submitted via POST body — never via URL parameters.
  */
 export const renderActivationPage = () => {
+  const prefillToken = esc(new URLSearchParams(location.search).get("token") || "");
   app.innerHTML = `
     <main class="auth-page">
       <section class="auth-panel">
@@ -238,7 +240,7 @@ export const renderActivationPage = () => {
         <form data-activate-form class="admin-form">
           <label class="admin-field">
             <span>Activation Token</span>
-            <input type="text" name="token" required autocomplete="off" placeholder="Paste your activation token">
+            <input type="text" name="token" required autocomplete="off" placeholder="Paste your activation token" value="${prefillToken}">
           </label>
           <label class="admin-field">
             <span>New Password</span>
@@ -275,7 +277,6 @@ export const renderActivationPage = () => {
     if (btn) { btn.disabled = true; btn.textContent = "Activating…"; }
 
     try {
-      const { API_BASE_URL } = await import("../config/apiConfig.js");
       const response = await fetch(`${API_BASE_URL}/patients/activate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

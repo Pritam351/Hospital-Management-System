@@ -46,14 +46,21 @@ export const createPatient = async (req, res, next) => {
     if (!hospitalId) {
       throw httpError(400, "Hospital assignment is required");
     }
-    // Portal linking is an explicit Hospital Admin operation, never a side effect
-    // of registration payload supplied by reception staff.
-    const { userId: _userId, hospitalId: _hospitalId, mrn: _mrn, ...patientDetails } = req.body;
+    // Prevent client-supplied internal fields from overriding server-assigned values.
+    const {
+      userId: _userId,
+      hospitalId: _hospitalId,
+      mrn: _mrn,
+      provisionAccount,
+      ...patientDetails
+    } = req.body;
+
     const patient = await Patient.create({
       ...patientDetails,
       hospitalId,
       mrn: await nextMrn(hospitalId),
     });
+
     await writeAuditLog(req, {
       hospitalId,
       action: "PATIENT_REGISTERED",
@@ -62,7 +69,72 @@ export const createPatient = async (req, res, next) => {
       description: "Registered patient",
       metadata: { mrn: patient.mrn },
     });
-    res.status(201).json({ success: true, message: "Patient registered", data: { patient } });
+
+    let activation = null;
+    if (provisionAccount) {
+      if (!patient.email || typeof patient.email !== "string" || !patient.email.trim()) {
+        throw httpError(400, "Patient email address is required to provision portal account");
+      }
+      const normalizedEmail = patient.email.trim().toLowerCase();
+      const conflict = await User.findOne({ email: normalizedEmail });
+      if (conflict) {
+        throw httpError(409, "An account with this email already exists");
+      }
+
+      const placeholderPassword = crypto.randomBytes(32).toString("hex");
+      const hashedPlaceholder = await bcrypt.hash(placeholderPassword, 12);
+
+      const user = await User.create({
+        name: `${patient.firstName} ${patient.lastName || ""}`.trim(),
+        email: normalizedEmail,
+        password: hashedPlaceholder,
+        phone: patient.phone || null,
+        role: "PATIENT",
+        hospitalId: patient.hospitalId,
+        isActive: false,
+      });
+
+      patient.userId = user._id;
+      await patient.save();
+
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      const tokenHash = hashToken(rawToken);
+
+      await ActivationToken.create({
+        userId: user._id,
+        hospitalId: patient.hospitalId,
+        tokenHash,
+        expiresAt: new Date(Date.now() + ACTIVATION_TTL_MS),
+      });
+
+      await writeAuditLog(req, {
+        hospitalId: patient.hospitalId,
+        action: "PATIENT_ACCOUNT_PROVISIONED",
+        resource: "Patient",
+        resourceId: patient._id,
+        description: "Portal account provisioned during registration",
+        metadata: { email: normalizedEmail },
+      });
+
+      const isDevelopment = process.env.NODE_ENV !== "production";
+      activation = {
+        userId: user._id,
+        email: normalizedEmail,
+        expiresAt: new Date(Date.now() + ACTIVATION_TTL_MS).toISOString(),
+      };
+
+      if (isDevelopment) {
+        activation.activationToken = rawToken;
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: provisionAccount
+        ? "Patient registered and portal account provisioned"
+        : "Patient registered",
+      data: { patient, activation },
+    });
   } catch (error) {
     next(error);
   }
@@ -139,6 +211,11 @@ export const linkPatientAccount = async (req, res, next) => {
     if (!patient) {
       throw httpError(404, "Patient not found");
     }
+
+    if (patient.userId && String(patient.userId) !== String(req.body.userId)) {
+      throw httpError(409, "Patient is already linked to a different account");
+    }
+
     const user = await User.findOne({
       _id: req.body.userId,
       hospitalId: patient.hospitalId,
@@ -148,6 +225,15 @@ export const linkPatientAccount = async (req, res, next) => {
     if (!user) {
       throw httpError(400, "Active Patient account for this hospital is required");
     }
+
+    const conflict = await Patient.findOne({
+      userId: user._id,
+      _id: { $ne: patient._id },
+    });
+    if (conflict) {
+      throw httpError(409, "This account is already linked to another patient profile");
+    }
+
     patient.userId = user._id;
     await patient.save();
     await writeAuditLog(req, {

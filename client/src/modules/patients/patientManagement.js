@@ -5,6 +5,54 @@ import { statusBadge } from "../../components/common/Table.js";
 
 const esc = (val = "") => String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+const showActivationModal = (modalContainer, patient, activation) => {
+  const token = activation.activationToken;
+  const link = `${location.origin}/patient/activate${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+  modalContainer.innerHTML = `
+    <div class="admin-modal-backdrop" data-modal-close>
+      <div class="admin-modal-content" onclick="event.stopPropagation()">
+        <div class="admin-modal-header">
+          <h3>Patient Portal Account Ready</h3>
+          <button class="admin-modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="admin-note" style="margin-bottom:1rem">
+          <p><strong>Patient:</strong> ${esc(patient.firstName)} ${esc(patient.lastName || "")} (MRN: <code>${esc(patient.mrn)}</code>)</p>
+          <p><strong>Email:</strong> ${esc(activation.email || patient.email || "—")}</p>
+          <p><strong>Status:</strong> Provisioned (Pending Activation)</p>
+        </div>
+        ${token ? `
+          <label class="admin-field">
+            <span>Activation Token (Dev Only)</span>
+            <input type="text" readonly value="${esc(token)}" id="act-token-input" style="font-family:monospace;font-size:0.875rem;" />
+          </label>
+          <label class="admin-field">
+            <span>Direct Activation Link</span>
+            <input type="text" readonly value="${esc(link)}" id="act-link-input" style="font-family:monospace;font-size:0.875rem;" />
+          </label>
+          <div class="form-actions" style="margin-top:1rem">
+            <button type="button" class="admin-button primary" id="copy-act-link-btn">Copy Link</button>
+            <a class="admin-button secondary" href="${esc(link)}" target="_blank">Open Activation Page ↗</a>
+          </div>
+        ` : `
+          <p class="admin-note">Activation instructions have been queued for delivery to the patient's registered contact.</p>
+        `}
+        <div class="form-actions" style="margin-top:1.5rem">
+          <button type="button" class="admin-button neutral" data-modal-close>Close</button>
+        </div>
+      </div>
+    </div>
+  `;
+  modalContainer.querySelectorAll("[data-modal-close]").forEach((c) => c.addEventListener("click", () => { modalContainer.innerHTML = ""; }));
+  modalContainer.querySelector("#copy-act-link-btn")?.addEventListener("click", () => {
+    const input = modalContainer.querySelector("#act-link-input");
+    if (input) {
+      input.select();
+      navigator.clipboard?.writeText(input.value);
+      showToast("Activation link copied to clipboard.");
+    }
+  });
+};
+
 export const renderPatientsView = (patients = [], role = "RECEPTIONIST") => {
   const canRegister = ["RECEPTIONIST", "HOSPITAL_ADMIN"].includes(role);
 
@@ -99,6 +147,12 @@ export const renderPatientsView = (patients = [], role = "RECEPTIONIST") => {
             <input type="tel" name="ecPhone" placeholder="+91 98765 00000" />
           </label>
 
+          <div class="form-section-title">Patient Portal Access</div>
+          <label class="admin-field" style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
+            <input type="checkbox" name="provisionAccount" value="true" style="width:auto;margin:0;" />
+            <span>Provision linked Patient Portal account (requires valid email address above)</span>
+          </label>
+
           <div class="form-actions">
             <button type="submit" class="admin-button primary">Complete patient registration</button>
           </div>
@@ -143,6 +197,7 @@ export const renderPatientsTable = (patients = [], role = "RECEPTIONIST") => {
             <th>Gender</th>
             <th>Date of Birth</th>
             <th>Blood Group</th>
+            <th>Portal</th>
             <th>Registered</th>
             <th style="text-align:right">Actions</th>
           </tr>
@@ -159,6 +214,11 @@ export const renderPatientsTable = (patients = [], role = "RECEPTIONIST") => {
                 <td><small>${esc(p.gender || "—")}</small></td>
                 <td>${dob}</td>
                 <td><span class="status-badge neutral">${esc(p.bloodGroup || "—")}</span></td>
+                <td>
+                  ${p.userId
+                    ? '<span class="status-badge success" title="Portal account linked">Linked</span>'
+                    : '<span class="status-badge neutral" title="No portal account">Unlinked</span>'}
+                </td>
                 <td>${p.createdAt ? new Date(p.createdAt).toLocaleDateString() : "—"}</td>
                 <td style="text-align:right">
                   <div class="table-actions" style="justify-content:flex-end;">
@@ -167,6 +227,9 @@ export const renderPatientsTable = (patients = [], role = "RECEPTIONIST") => {
                     ${canEdit ? `
                       <button type="button" class="admin-action-btn primary" data-action="edit" data-id="${p._id}">Edit</button>
                       <button type="button" class="admin-action-btn success" data-action="book" data-id="${p._id}">Book Appt</button>
+                      ${!p.userId
+                        ? `<button type="button" class="admin-action-btn secondary" data-action="provision" data-id="${p._id}" title="Provision patient portal account">Portal</button>`
+                        : `<button type="button" class="admin-action-btn neutral" data-action="resend" data-id="${p._id}" title="Issue new activation token">Resend</button>`}
                     ` : ""}
                   </div>
                 </td>
@@ -240,6 +303,7 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
                   <div class="admin-detail-item"><label>Gender</label><span>${esc(patient.gender || "—")}</span></div>
                   <div class="admin-detail-item"><label>Blood Group</label><div><span class="status-badge neutral">${esc(patient.bloodGroup || "—")}</span></div></div>
                   <div class="admin-detail-item"><label>Registered At</label><span>${patient.createdAt ? new Date(patient.createdAt).toLocaleDateString() : "—"}</span></div>
+                  <div class="admin-detail-item"><label>Portal Access</label><div>${patient.userId ? '<span class="status-badge success">Linked</span>' : '<span class="status-badge neutral">Not provisioned</span>'}</div></div>
                   <div class="admin-detail-item" style="grid-column:1/-1;">
                     <label>Residential Address</label>
                     <span>${esc(addr.street || "")}${addr.street && addr.city ? ", " : ""}${esc(addr.city || "")}${addr.city && addr.state ? ", " : ""}${esc(addr.state || "")} ${esc(addr.postalCode || "")} (${esc(addr.country || "India")})</span>
@@ -250,13 +314,48 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
                   </div>
                 </div>
                 <div class="form-actions" style="margin-top:20px;">
-                  <button class="admin-button primary" data-action-modal-book="${patient._id}" style="margin-right:auto;">Book Appointment</button>
-                  <button class="admin-button secondary" data-modal-close>Close</button>
+                  <button class="admin-button primary" data-action-modal-book="${patient._id}">Book Appointment</button>
+                  ${canEdit ? (
+                    !patient.userId
+                      ? `<button class="admin-button secondary" data-action-modal-provision="${patient._id}">Provision Portal</button>`
+                      : `<button class="admin-button neutral" data-action-modal-resend="${patient._id}">Resend Token</button>`
+                  ) : ""}
+                  <button class="admin-button secondary" data-modal-close style="margin-left:auto;">Close</button>
                 </div>
               </div>
             </div>
           `;
           modalContainer.querySelectorAll("[data-modal-close]").forEach((c) => c.addEventListener("click", () => { modalContainer.innerHTML = ""; }));
+          modalContainer.querySelector("[data-action-modal-provision]")?.addEventListener("click", async () => {
+            modalContainer.innerHTML = "";
+            let email = patient.email;
+            if (!email) {
+              email = window.prompt(`Enter email address to provision portal access for ${fullName}:`);
+              if (!email || !email.trim()) return;
+            }
+            try {
+              const res = await api.post(`/patients/${patient._id}/provision`, { email: email.trim() });
+              showToast("Portal account provisioned successfully.");
+              reload();
+              if (res.activationToken) {
+                showActivationModal(modalContainer, patient, res);
+              }
+            } catch (err) {
+              showToast(err.message || "Failed to provision portal account", "error");
+            }
+          });
+          modalContainer.querySelector("[data-action-modal-resend]")?.addEventListener("click", async () => {
+            modalContainer.innerHTML = "";
+            try {
+              const res = await api.post(`/patients/${patient._id}/resend-activation`, {});
+              showToast("New activation token issued.");
+              if (res.activationToken) {
+                showActivationModal(modalContainer, patient, res);
+              }
+            } catch (err) {
+              showToast(err.message || "Failed to resend activation", "error");
+            }
+          });
           modalContainer.querySelector("[data-action-modal-book]")?.addEventListener("click", () => {
             modalContainer.innerHTML = "";
             if (onBookForPatient) onBookForPatient(patient);
@@ -395,6 +494,33 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
             history.pushState({}, "", "/app/appointments");
             window.dispatchEvent(new PopStateEvent("popstate"));
           }
+        } else if (action === "provision") {
+          let email = patient.email;
+          if (!email) {
+            const fullName = `${patient.firstName} ${patient.lastName || ""}`.trim();
+            email = window.prompt(`Enter email address to provision portal access for ${fullName}:`);
+            if (!email || !email.trim()) return;
+          }
+          try {
+            const res = await api.post(`/patients/${patient._id}/provision`, { email: email.trim() });
+            showToast("Portal account provisioned successfully.");
+            reload();
+            if (res.activationToken) {
+              showActivationModal(modalContainer, patient, res);
+            }
+          } catch (err) {
+            showToast(err.message || "Failed to provision portal account", "error");
+          }
+        } else if (action === "resend") {
+          try {
+            const res = await api.post(`/patients/${patient._id}/resend-activation`, {});
+            showToast("New activation token issued.");
+            if (res.activationToken) {
+              showActivationModal(modalContainer, patient, res);
+            }
+          } catch (err) {
+            showToast(err.message || "Failed to resend activation", "error");
+          }
         }
       });
     });
@@ -415,6 +541,7 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
     const form = e.target;
     const fd = new FormData(form);
 
+    const provisionAccount = fd.get("provisionAccount") === "true";
     const payload = {
       firstName: fd.get("firstName").trim(),
       lastName: fd.get("lastName").trim(),
@@ -423,6 +550,7 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
       dateOfBirth: fd.get("dateOfBirth") || undefined,
       gender: fd.get("gender"),
       bloodGroup: fd.get("bloodGroup"),
+      provisionAccount,
       address: {
         street: fd.get("street").trim(),
         city: fd.get("city").trim(),
@@ -443,6 +571,9 @@ export const bindPatientsView = (initialPatients = [], role = "RECEPTIONIST", re
       showToast(`Patient registered successfully with MRN ${newPatient.mrn}.`);
       form.reset();
       reload();
+      if (res.activation?.activationToken) {
+        showActivationModal(modalContainer, newPatient, res.activation);
+      }
     } catch (err) {
       showToast(err.message || "Failed to register patient", "error");
     }
