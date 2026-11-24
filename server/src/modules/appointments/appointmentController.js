@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Appointment from "./appointmentModel.js";
 import DoctorProfile from "../doctors/doctorProfileModel.js";
 import Patient from "../patients/patientModel.js";
@@ -17,18 +18,41 @@ const transitions = {
   NO_SHOW: [],
 };
 const findEntities = async (req, patientId, doctorId) => {
+  if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
+    throw httpError(400, "Invalid patient ID");
+  }
+  if (!doctorId || !mongoose.Types.ObjectId.isValid(doctorId)) {
+    throw httpError(400, "Invalid doctor ID");
+  }
+
   const [patient, doctor] = await Promise.all([
-    Patient.findOne(scope(req, { _id: patientId })),
-    DoctorProfile.findOne(
-      scope(req, { _id: doctorId, isActive: true, approvalStatus: "APPROVED" })
-    ),
+    Patient.findById(patientId),
+    DoctorProfile.findById(doctorId),
   ]);
+
   if (!patient) {
     throw httpError(404, "Patient not found");
   }
+  if (
+    req.user.role !== "SUPER_ADMIN" &&
+    String(patient.hospitalId) !== String(req.user.hospitalId)
+  ) {
+    throw httpError(403, "Access restricted to assigned hospital");
+  }
+
   if (!doctor) {
     throw httpError(404, "Active approved doctor not found");
   }
+  if (
+    req.user.role !== "SUPER_ADMIN" &&
+    String(doctor.hospitalId) !== String(req.user.hospitalId)
+  ) {
+    throw httpError(403, "Access restricted to assigned hospital");
+  }
+  if (!doctor.isActive || doctor.approvalStatus !== "APPROVED") {
+    throw httpError(404, "Active approved doctor not found");
+  }
+
   return { patient, doctor };
 };
 const conflict = async (filter, startAt, endAt) =>

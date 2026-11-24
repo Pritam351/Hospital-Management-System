@@ -439,9 +439,10 @@ export const bindAppointmentsView = (initialAppointments = [], doctors = [], pat
     const loadBookingSlots = async () => {
       const docId = docSelect.value;
       const dateVal = dateInput.value;
+      startAtInput.value = "";
+      submitBtn.disabled = true;
       if (!docId || !dateVal) {
         slotsContainer.innerHTML = '<p style="color:var(--muted);font-size:13px;">Select a doctor and date to load available appointment slots.</p>';
-        submitBtn.disabled = true;
         return;
       }
 
@@ -473,7 +474,8 @@ export const bindAppointmentsView = (initialAppointments = [], doctors = [], pat
           });
         });
       } catch (err) {
-        slotsContainer.innerHTML = `<p style="color:var(--error);font-size:13px;">${esc(err.message)}</p>`;
+        slotsContainer.innerHTML = `<p style="color:var(--error);font-size:13px;">${esc(err.message || "Failed to load doctor availability.")}</p>`;
+        startAtInput.value = "";
         submitBtn.disabled = true;
       }
     };

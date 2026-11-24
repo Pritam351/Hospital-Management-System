@@ -8,22 +8,35 @@ import {
   deleteSchedule,
   availability,
 } from "./scheduleController.js";
-import { validateObjectId } from "../hospitals/hospitalValidation.js";
+import { validateDoctorId, validateScheduleParams } from "./scheduleValidation.js";
+
 const router = express.Router();
 router.use(authenticate);
+
 router.get(
   "/:doctorId/availability",
   authorize("HOSPITAL_ADMIN", "DOCTOR", "RECEPTIONIST", "PATIENT"),
-  validateObjectId,
+  validateDoctorId,
   availability
 );
 router.get(
   "/:doctorId/schedules",
   authorize("HOSPITAL_ADMIN", "DOCTOR"),
-  validateObjectId,
+  validateDoctorId,
   listSchedules
 );
-router.post("/:doctorId/schedules", authorize("HOSPITAL_ADMIN"), validateObjectId, createSchedule);
-router.patch("/:doctorId/schedules/:scheduleId", authorize("HOSPITAL_ADMIN"), updateSchedule);
-router.delete("/:doctorId/schedules/:scheduleId", authorize("HOSPITAL_ADMIN"), deleteSchedule);
+router.post("/:doctorId/schedules", authorize("HOSPITAL_ADMIN"), validateDoctorId, createSchedule);
+router.patch(
+  "/:doctorId/schedules/:scheduleId",
+  authorize("HOSPITAL_ADMIN"),
+  validateScheduleParams,
+  updateSchedule
+);
+router.delete(
+  "/:doctorId/schedules/:scheduleId",
+  authorize("HOSPITAL_ADMIN"),
+  validateScheduleParams,
+  deleteSchedule
+);
+
 export default router;
