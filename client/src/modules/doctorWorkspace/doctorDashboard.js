@@ -7,32 +7,51 @@ import { openEmrHistoryModal } from "../emr/emrHistory.js";
 const esc = (val = "") =>
   String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * Returns YYYY-MM-DD in Asia/Kolkata (UTC+05:30) for a given Date or ISO string.
+ */
+export const getLocalDateStr = (dateInput = new Date()) => {
+  if (!dateInput) return "";
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+};
+
 export const renderDoctorDashboard = (appointments = [], user = {}) => {
-  // Use Asia/Kolkata (UTC+05:30) local calendar date for hospital operations
+  const todayStr = getLocalDateStr(new Date());
+
+  // Doctor appointments on today's hospital calendar date (Asia/Kolkata)
+  const todayAppts = appointments.filter((a) => {
+    return getLocalDateStr(a.startAt) === todayStr;
+  });
+
+  // KPI Definitions:
+  // 1. Today's Appointments: All non-cancelled, non-NO_SHOW appointments for today's local date
+  const todayActiveCount = todayAppts.filter(
+    (a) => !["CANCELLED", "NO_SHOW"].includes(a.status)
+  ).length;
+
+  // 2. Waiting / Checked-In: Status CHECKED_IN for that doctor and today's date
+  const waitingCount = todayAppts.filter((a) => a.status === "CHECKED_IN").length;
+
+  // 3. In Consultation: Status IN_PROGRESS for that doctor and today's date
+  const inProgressCount = todayAppts.filter((a) => a.status === "IN_PROGRESS").length;
+
+  // 4. Completed Consultations: Status COMPLETED for that doctor and today's date
+  const completedCount = todayAppts.filter((a) => a.status === "COMPLETED").length;
+
+  // Upcoming appointments: strictly scheduled AFTER today's date (or later today), non-cancelled by default
   const now = new Date();
-  const istOffset = 5.5 * 60 * 60 * 1000;
-  const localNow = new Date(now.getTime() + istOffset);
-  const todayStr = localNow.toISOString().slice(0, 10);
-
-  // Helper to extract Asia/Kolkata calendar date from appointment startAt
-  const getApptLocalDate = (startAt) => {
-    if (!startAt) return "";
-    const d = new Date(startAt);
-    if (Number.isNaN(d.getTime())) return "";
-    return new Date(d.getTime() + istOffset).toISOString().slice(0, 10);
-  };
-
-  // Today's appointments: scheduled for current local date, excluding CANCELLED and NO_SHOW
-  const todayAppts = appointments.filter(
-    (a) =>
-      getApptLocalDate(a.startAt) === todayStr &&
-      !["CANCELLED", "NO_SHOW"].includes(a.status)
-  );
-
-  const waitingCount = appointments.filter((a) => a.status === "CHECKED_IN").length;
-  const inProgressCount = appointments.filter((a) => a.status === "IN_PROGRESS").length;
-  const completedCount = appointments.filter((a) => a.status === "COMPLETED").length;
-  const confirmedCount = appointments.filter((a) => a.status === "CONFIRMED").length;
+  const upcomingAppts = appointments
+    .filter((a) => {
+      const apptDate = new Date(a.startAt);
+      const isFutureOrLaterToday = apptDate.getTime() >= now.getTime();
+      const isNotCancelledOrNoShow = !["CANCELLED", "NO_SHOW"].includes(a.status);
+      return isFutureOrLaterToday && isNotCancelledOrNoShow;
+    })
+    .sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
 
   return `
     <section class="page-heading">
@@ -45,10 +64,11 @@ export const renderDoctorDashboard = (appointments = [], user = {}) => {
       </div>
     </section>
 
+    <!-- KPI Metric Cards for Today -->
     <section class="metric-grid">
       <article class="metric">
         <span>Today's Appointments</span>
-        <strong>${todayAppts.length}</strong>
+        <strong>${todayActiveCount}</strong>
       </article>
       <article class="metric" style="border-left:3px solid var(--warning);">
         <span style="color:var(--warning);font-weight:600;">Waiting / Checked-In</span>
@@ -64,22 +84,38 @@ export const renderDoctorDashboard = (appointments = [], user = {}) => {
       </article>
     </section>
 
+    <!-- Today's Consultations & Active Patient List -->
     <section class="data-panel" style="margin-top:20px;">
       <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;">
         <div class="table-search" style="margin-bottom:0;flex:1;min-width:260px;">
           <input type="search" placeholder="Search patient by name, MRN or reason..." data-doc-search />
         </div>
         <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-doc-status-tabs>
-          <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All</button>
+          <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${appointments.length})</button>
           <button type="button" class="tab-btn" data-filter="CHECKED_IN" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Waiting (${waitingCount})</button>
           <button type="button" class="tab-btn" data-filter="IN_PROGRESS" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">In-Progress (${inProgressCount})</button>
-          <button type="button" class="tab-btn" data-filter="CONFIRMED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Confirmed (${confirmedCount})</button>
+          <button type="button" class="tab-btn" data-filter="CONFIRMED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Confirmed</button>
           <button type="button" class="tab-btn" data-filter="COMPLETED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Completed</button>
         </div>
       </div>
 
       <div data-doc-table-wrapper style="margin-top:16px;">
         ${renderDoctorAppointmentsTable(appointments)}
+      </div>
+    </section>
+
+    <!-- Upcoming Appointments Section -->
+    <section class="data-panel" style="margin-top:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-size:16px;">Upcoming Appointments</h3>
+          <p style="margin:0;color:var(--muted);font-size:13px;">Scheduled future appointments assigned to you across upcoming dates.</p>
+        </div>
+        <span class="status-badge info" style="font-size:12px;">${upcomingAppts.length} Scheduled</span>
+      </div>
+
+      <div data-doc-upcoming-wrapper>
+        ${renderUpcomingAppointmentsTable(upcomingAppts)}
       </div>
     </section>
 
@@ -157,13 +193,66 @@ export const renderDoctorAppointmentsTable = (appointments = []) => {
   `;
 };
 
-export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = () => {}) => {
-  let currentFilter = "ALL";
-  let currentSearch = "";
+export const renderUpcomingAppointmentsTable = (upcomingAppointments = []) => {
+  if (!upcomingAppointments.length) {
+    return `
+      <div style="padding:24px;text-align:center;background:var(--surface-2, #F8FAFC);border-radius:6px;">
+        <p style="margin:0;color:var(--muted);font-size:13px;">No upcoming future appointments scheduled at this time.</p>
+      </div>
+    `;
+  }
 
+  return `
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date & Time</th>
+            <th>Patient Name</th>
+            <th>MRN</th>
+            <th>Department / Specialisation</th>
+            <th>Reason</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${upcomingAppointments
+            .map((appt) => {
+              const patient = appt.patientId || {};
+              const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+              const start = new Date(appt.startAt);
+              const dateStr = start.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+              const timeStr = start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+              const spec = appt.doctorId?.specialisation || "General Medicine";
+
+              return `
+                <tr>
+                  <td>
+                    <strong>${dateStr}</strong>
+                    <div style="font-size:12px;color:var(--muted);">${timeStr}</div>
+                  </td>
+                  <td><strong>${esc(pName)}</strong></td>
+                  <td><code>${esc(patient.mrn || "—")}</code></td>
+                  <td><span class="status-badge neutral">${esc(spec)}</span></td>
+                  <td><small>${esc(appt.reason || "General Consultation")}</small></td>
+                  <td>${statusBadge(appt.status)}</td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+};
+
+export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = () => {}) => {
   const tableWrapper = document.querySelector("[data-doc-table-wrapper]");
   const searchInput = document.querySelector("[data-doc-search]");
   const modalContainer = document.querySelector("[data-doc-modal-container]");
+
+  let currentFilter = "ALL";
+  let currentSearch = "";
 
   const applyFilters = () => {
     let filtered = [...appointments];
@@ -197,7 +286,6 @@ export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = ()
         btn.disabled = true;
         btn.textContent = "Starting…";
         try {
-          // Create or retrieve active encounter
           let encounter;
           try {
             const res = await api.post("/encounters", {
@@ -210,7 +298,6 @@ export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = ()
             encounter = res.encounter;
             showToast("Consultation started successfully", "info");
           } catch (err) {
-            // If already created or in-progress, fetch existing encounter
             const encList = await api.get(`/encounters?appointmentId=${apptId}`);
             encounter = (encList.encounters || [])[0];
             if (!encounter) throw err;
