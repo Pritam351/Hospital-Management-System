@@ -283,10 +283,13 @@ export const changeStatus = async (req, res, next) => {
         throw httpError(403, "Appointment access denied");
       }
     }
-    if (req.user.role === "PATIENT" && nextStatus !== "CANCELLED") {
-      throw httpError(403, "Patients may only cancel appointments");
-    }
     if (req.user.role === "PATIENT") {
+      if (nextStatus !== "CANCELLED") {
+        throw httpError(403, "Patients may only cancel appointments");
+      }
+      if (appointment.status !== "PENDING") {
+        throw httpError(403, "Patients can only cancel PENDING appointments");
+      }
       const ownPatient = await Patient.findOne({
         userId: req.user._id,
         hospitalId: req.user.hospitalId,
@@ -304,6 +307,8 @@ export const changeStatus = async (req, res, next) => {
     appointment.status = nextStatus;
     if (nextStatus === "CANCELLED") {
       appointment.cancellationReason = req.body.reason || "";
+      appointment.cancelledBy = req.user._id || req.user.id;
+      appointment.cancelledAt = new Date();
     }
     await appointment.save();
     await writeAuditLog(req, {

@@ -23,7 +23,7 @@ const fmtDateTime = (dateStr) => {
 const statusBadge = (status) =>
   `<span class="badge badge-${String(status || "").toLowerCase()}">${esc(status || "—")}</span>`;
 
-const cancellable = (status) => ["PENDING", "CONFIRMED"].includes(status);
+const cancellable = (status) => status === "PENDING";
 
 export const renderPatientAppointments = (appointments) => {
   if (!appointments.length) {

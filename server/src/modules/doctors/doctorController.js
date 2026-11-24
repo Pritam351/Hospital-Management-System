@@ -115,13 +115,32 @@ export const listDoctors = async (req, res, next) => {
     await syncMissingDoctorProfiles(req);
 
     const filter = scope(req, {});
+
+    // Role-based visibility enforcement:
+    // Only HOSPITAL_ADMIN and SUPER_ADMIN may view unapproved, rejected, or inactive doctors across the directory.
+    // Receptionists, Patients, Nurses, Accountants, and other staff must only receive active, approved doctors.
+    // Doctors may view approved active doctors, or their own profile.
+    if (!["HOSPITAL_ADMIN", "SUPER_ADMIN"].includes(req.user.role)) {
+      if (req.user.role === "DOCTOR") {
+        // A doctor can see their own profile or any active approved doctor in the hospital
+        filter.$or = [{ userId: req.user._id }, { approvalStatus: "APPROVED", isActive: true }];
+      } else {
+        // Receptionist, Nurse, Patient, Accountant, etc.
+        filter.approvalStatus = "APPROVED";
+        filter.isActive = true;
+      }
+    }
+
     if (req.query.specialisation) {
       filter.specialisation = new RegExp(req.query.specialisation, "i");
     }
-    if (req.query.approvalStatus) {
+    if (req.query.approvalStatus && ["HOSPITAL_ADMIN", "SUPER_ADMIN"].includes(req.user.role)) {
       filter.approvalStatus = req.query.approvalStatus;
     }
-    if (req.query.isActive !== undefined) {
+    if (
+      req.query.isActive !== undefined &&
+      ["HOSPITAL_ADMIN", "SUPER_ADMIN"].includes(req.user.role)
+    ) {
       filter.isActive = req.query.isActive === "true";
     }
     const doctors = await DoctorProfile.find(filter)

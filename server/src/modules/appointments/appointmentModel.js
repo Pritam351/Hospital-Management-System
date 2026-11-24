@@ -32,6 +32,8 @@ const appointmentSchema = new mongoose.Schema(
     status: { type: String, enum: [...activeStatuses, "CANCELLED"], default: "PENDING" },
     reason: { type: String, trim: true, maxlength: 500, default: "" },
     cancellationReason: { type: String, trim: true, maxlength: 500, default: "" },
+    cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    cancelledAt: { type: Date, default: null },
     // Public appointment requests are intentionally unauthenticated; authenticated
     // workflow appointments retain their actor reference.
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

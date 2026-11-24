@@ -8,8 +8,26 @@ const esc = (val = "") =>
   String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 export const renderDoctorDashboard = (appointments = [], user = {}) => {
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const todayAppts = appointments.filter((a) => (a.startAt || "").slice(0, 10) === todayStr);
+  // Use Asia/Kolkata (UTC+05:30) local calendar date for hospital operations
+  const now = new Date();
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const localNow = new Date(now.getTime() + istOffset);
+  const todayStr = localNow.toISOString().slice(0, 10);
+
+  // Helper to extract Asia/Kolkata calendar date from appointment startAt
+  const getApptLocalDate = (startAt) => {
+    if (!startAt) return "";
+    const d = new Date(startAt);
+    if (Number.isNaN(d.getTime())) return "";
+    return new Date(d.getTime() + istOffset).toISOString().slice(0, 10);
+  };
+
+  // Today's appointments: scheduled for current local date, excluding CANCELLED and NO_SHOW
+  const todayAppts = appointments.filter(
+    (a) =>
+      getApptLocalDate(a.startAt) === todayStr &&
+      !["CANCELLED", "NO_SHOW"].includes(a.status)
+  );
 
   const waitingCount = appointments.filter((a) => a.status === "CHECKED_IN").length;
   const inProgressCount = appointments.filter((a) => a.status === "IN_PROGRESS").length;
