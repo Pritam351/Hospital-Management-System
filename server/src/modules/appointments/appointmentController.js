@@ -6,6 +6,12 @@ import DoctorSchedule from "../schedules/doctorScheduleModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
+import {
+  timeToMinutes,
+  localDateKey,
+  utcDateToLocalTime,
+  localTimeToUtcDate,
+} from "../../utils/timezone.js";
 const scope = (req, filter = {}) => buildTenantFilter(req.user, filter);
 const clinical = ["CHECKED_IN", "IN_PROGRESS", "COMPLETED", "NO_SHOW"];
 const transitions = {
@@ -72,21 +78,33 @@ const checkSlot = async (req, doctor, patient, startAt) => {
   if (!schedule) {
     throw httpError(409, "Doctor has no active schedule");
   }
-  const rule = schedule.weekly.find((item) => item.day === startAt.getUTCDay());
+
+  // Convert UTC startAt to local wall-clock values in the hospital timezone
+  const { dateStr, dayOfWeek, minutes: point } = utcDateToLocalTime(startAt);
+
+  // Check if doctor has an exception / leave / holiday on this local calendar date
+  const exception = schedule.exceptions.find((item) => localDateKey(item.date) === dateStr);
+  if (exception?.type === "LEAVE" || exception?.type === "HOLIDAY") {
+    throw httpError(409, "Doctor is on leave or unavailable on this date");
+  }
+
+  const rule = schedule.weekly.find((item) => item.day === dayOfWeek);
   if (!rule) {
     throw httpError(409, "Doctor is not scheduled on this day");
   }
-  const [h, m] = [startAt.getUTCHours(), startAt.getUTCMinutes()];
-  const point = h * 60 + m;
-  const parse = (time) => {
-    const [x, y] = time.split(":").map(Number);
-    return x * 60 + y;
-  };
+
+  const from = exception?.start || rule.start;
+  const until = exception?.end || rule.end;
+  const fromMin = timeToMinutes(from);
+  const untilMin = timeToMinutes(until);
+
   if (
-    point < parse(rule.start) ||
-    point + rule.slotDuration > parse(rule.end) ||
-    point % rule.slotDuration !== parse(rule.start) % rule.slotDuration ||
-    rule.breaks.some((item) => point >= parse(item.start) && point < parse(item.end))
+    point < fromMin ||
+    point + rule.slotDuration > untilMin ||
+    (point - fromMin) % rule.slotDuration !== 0 ||
+    rule.breaks.some(
+      (item) => point >= timeToMinutes(item.start) && point < timeToMinutes(item.end)
+    )
   ) {
     throw httpError(409, "Requested time is not an available slot");
   }
@@ -155,9 +173,11 @@ export const listAppointments = async (req, res, next) => {
     }
     if (req.query.date) {
       const day = req.query.date.slice(0, 10);
+      const windowStart = localTimeToUtcDate(day, "00:00");
+      const windowEnd = localTimeToUtcDate(day, "23:59");
       filter.startAt = {
-        $gte: new Date(`${day}T00:00:00.000Z`),
-        $lt: new Date(`${day}T23:59:59.999Z`),
+        $gte: windowStart,
+        $lte: new Date(windowEnd.getTime() + 60000),
       };
     }
     const appointments = await Appointment.find(filter)

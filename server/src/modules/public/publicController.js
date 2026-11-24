@@ -7,6 +7,13 @@ import Appointment from "../appointments/appointmentModel.js";
 import Patient from "../patients/patientModel.js";
 import PatientCounter from "../patients/patientCounterModel.js";
 import { httpError } from "../../utils/httpError.js";
+import {
+  timeToMinutes,
+  minutesToTime,
+  localTimeToUtcDate,
+  localDateKey,
+  getDayOfWeekFromDateStr,
+} from "../../utils/timezone.js";
 
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
 const publicHospital = (hospital) => ({
@@ -28,11 +35,6 @@ const publicDoctor = (doctor) => ({
     name: department.name,
   })),
 });
-const timeToMinutes = (value) => {
-  const [hour, minute] = value.split(":").map(Number);
-  return hour * 60 + minute;
-};
-const dateKey = (value) => new Date(value).toISOString().slice(0, 10);
 const doctorFilter = { isActive: true, approvalStatus: "APPROVED" };
 
 export const listHospitals = async (req, res, next) => {
@@ -207,7 +209,10 @@ const getPublicDoctor = async (id) => {
   }
   return doctor;
 };
-const availabilityFor = async (doctor, date) => {
+export const availabilityFor = async (doctor, date) => {
+  const dateStr = typeof date === "string" ? date.slice(0, 10) : localDateKey(date);
+  const dayOfWeek = getDayOfWeekFromDateStr(dateStr);
+
   const schedule = await DoctorSchedule.findOne({
     hospitalId: doctor.hospitalId._id || doctor.hospitalId,
     doctorId: doctor._id,
@@ -216,36 +221,40 @@ const availabilityFor = async (doctor, date) => {
   if (!schedule) {
     return [];
   }
-  const exception = schedule.exceptions.find((item) => dateKey(item.date) === dateKey(date));
+  const exception = schedule.exceptions.find((item) => localDateKey(item.date) === dateStr);
   if (exception?.type === "LEAVE" || exception?.type === "HOLIDAY") {
     return [];
   }
-  const rule = schedule.weekly.find((item) => item.day === date.getUTCDay());
+  const rule = schedule.weekly.find((item) => item.day === dayOfWeek);
   if (!rule) {
     return [];
   }
-  const day = dateKey(date);
   const start = exception?.start || rule.start;
   const end = exception?.end || rule.end;
+
+  const windowStart = localTimeToUtcDate(dateStr, "00:00");
+  const windowEnd = localTimeToUtcDate(dateStr, "23:59");
+
   const booked = await Appointment.find({
     hospitalId: doctor.hospitalId._id || doctor.hospitalId,
     doctorId: doctor._id,
     status: { $ne: "CANCELLED" },
-    startAt: { $gte: new Date(`${day}T00:00:00.000Z`), $lt: new Date(`${day}T23:59:59.999Z`) },
+    startAt: { $gte: windowStart, $lte: new Date(windowEnd.getTime() + 60000) },
   }).select("startAt");
+
   const slots = [];
-  for (
-    let point = timeToMinutes(start);
-    point + rule.slotDuration <= timeToMinutes(end);
-    point += rule.slotDuration
-  ) {
-    const clock = `${String(Math.floor(point / 60)).padStart(2, "0")}:${String(point % 60).padStart(2, "0")}`;
-    const startAt = new Date(`${day}T${clock}:00.000Z`);
+  const fromMin = timeToMinutes(start);
+  const untilMin = timeToMinutes(end);
+  const duration = rule.slotDuration;
+
+  for (let point = fromMin; point + duration <= untilMin; point += duration) {
+    const timeStr = minutesToTime(point);
+    const startAt = localTimeToUtcDate(dateStr, timeStr);
     const inBreak = rule.breaks.some(
       (item) => point >= timeToMinutes(item.start) && point < timeToMinutes(item.end)
     );
     if (!inBreak && !booked.some((item) => item.startAt.getTime() === startAt.getTime())) {
-      slots.push({ startAt, endAt: new Date(startAt.getTime() + rule.slotDuration * 60000) });
+      slots.push({ startAt, endAt: new Date(startAt.getTime() + duration * 60000) });
     }
   }
   return slots;

@@ -136,7 +136,7 @@ export const renderDoctorScheduleDetails = (doctor, schedules = [], availability
     </div>
 
     <!-- Configure / Replace Schedule -->
-    <details class="create-panel" ${activeSchedule ? "" : "open"}>
+    <details class="create-panel" data-configure-schedule-panel ${activeSchedule ? "" : "open"}>
       <summary>${activeSchedule ? "Replace or configure new schedule" : "Set doctor weekly schedule"}</summary>
       <form data-create-schedule-form class="admin-form">
         <p style="grid-column:1/-1;margin:0 0 8px;color:var(--muted);font-size:13px;">
@@ -175,6 +175,14 @@ export const renderDoctorScheduleDetails = (doctor, schedules = [], availability
                 <option value="60">60 mins</option>
               </select>
             </label>
+            <label class="admin-field">
+              <span>Break (optional)</span>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <input type="time" name="rule_break_start" placeholder="Start" style="width:105px;" />
+                <span>–</span>
+                <input type="time" name="rule_break_end" placeholder="End" style="width:105px;" />
+              </div>
+            </label>
             <button type="button" class="admin-action-btn danger" data-remove-rule style="margin-bottom:6px;">&times;</button>
           </div>
         </div>
@@ -184,7 +192,7 @@ export const renderDoctorScheduleDetails = (doctor, schedules = [], availability
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="admin-button primary">Save doctor schedule</button>
+          <button type="submit" class="admin-button primary">${activeSchedule ? "Replace active schedule" : "Save doctor schedule"}</button>
         </div>
       </form>
     </details>
@@ -242,6 +250,60 @@ export const renderSlotsPreview = (slots = [], dateStr = "") => {
   `;
 };
 
+const createRuleRowHtml = (rule = null) => {
+  const day = rule ? rule.day : 1;
+  const start = rule ? rule.start : "09:00";
+  const end = rule ? rule.end : "17:00";
+  const duration = rule ? rule.slotDuration : 30;
+  const firstBreak = rule?.breaks?.[0] || null;
+  const bStart = firstBreak ? firstBreak.start : "";
+  const bEnd = firstBreak ? firstBreak.end : "";
+
+  return `
+    <div class="schedule-rule-row" data-rule-row>
+      <label class="admin-field">
+        <span>Day of Week</span>
+        <select name="rule_day" required>
+          <option value="1" ${day === 1 ? "selected" : ""}>Monday</option>
+          <option value="2" ${day === 2 ? "selected" : ""}>Tuesday</option>
+          <option value="3" ${day === 3 ? "selected" : ""}>Wednesday</option>
+          <option value="4" ${day === 4 ? "selected" : ""}>Thursday</option>
+          <option value="5" ${day === 5 ? "selected" : ""}>Friday</option>
+          <option value="6" ${day === 6 ? "selected" : ""}>Saturday</option>
+          <option value="0" ${day === 0 ? "selected" : ""}>Sunday</option>
+        </select>
+      </label>
+      <label class="admin-field">
+        <span>Start Time</span>
+        <input type="time" name="rule_start" value="${start}" required />
+      </label>
+      <label class="admin-field">
+        <span>End Time</span>
+        <input type="time" name="rule_end" value="${end}" required />
+      </label>
+      <label class="admin-field">
+        <span>Slot Duration (min)</span>
+        <select name="rule_duration" required>
+          <option value="15" ${duration === 15 ? "selected" : ""}>15 mins</option>
+          <option value="20" ${duration === 20 ? "selected" : ""}>20 mins</option>
+          <option value="30" ${duration === 30 ? "selected" : ""}>30 mins</option>
+          <option value="45" ${duration === 45 ? "selected" : ""}>45 mins</option>
+          <option value="60" ${duration === 60 ? "selected" : ""}>60 mins</option>
+        </select>
+      </label>
+      <label class="admin-field">
+        <span>Break (optional)</span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input type="time" name="rule_break_start" value="${bStart}" placeholder="Start" style="width:105px;" />
+          <span>–</span>
+          <input type="time" name="rule_break_end" value="${bEnd}" placeholder="End" style="width:105px;" />
+        </div>
+      </label>
+      <button type="button" class="admin-action-btn danger" data-remove-rule style="margin-bottom:6px;">&times;</button>
+    </div>
+  `;
+};
+
 export const bindScheduleView = (doctors = [], initialDoctorId = null) => {
   const docSelect = document.querySelector("[data-schedule-doc-select]");
   const contentArea = document.querySelector("[data-schedule-content]");
@@ -294,54 +356,75 @@ export const bindScheduleView = (doctors = [], initialDoctorId = null) => {
       }
     });
 
-    // Add rule row in create form
+    // Helper to extract and validate weekly periods from rows
+    const extractWeeklyRules = (container) => {
+      const rows = container.querySelectorAll("[data-rule-row]");
+      const weekly = [];
+      const seenDays = new Set();
+
+      for (const row of rows) {
+        const day = Number(row.querySelector("[name='rule_day']").value);
+        const start = row.querySelector("[name='rule_start']").value;
+        const end = row.querySelector("[name='rule_end']").value;
+        const slotDuration = Number(row.querySelector("[name='rule_duration']").value);
+        const bStart = row.querySelector("[name='rule_break_start']")?.value || "";
+        const bEnd = row.querySelector("[name='rule_break_end']")?.value || "";
+
+        if (seenDays.has(day)) {
+          throw new Error(`Duplicate day of week selected (${DAYS[day]}). Each weekday can only have one working period.`);
+        }
+        seenDays.add(day);
+
+        if (start >= end) {
+          throw new Error(`Start time (${start}) must be earlier than end time (${end}) for ${DAYS[day]}.`);
+        }
+
+        const breaks = [];
+        if (bStart || bEnd) {
+          if (!bStart || !bEnd) {
+            throw new Error(`Both break start and break end time must be specified for ${DAYS[day]}.`);
+          }
+          if (bStart >= bEnd) {
+            throw new Error(`Break start time (${bStart}) must be earlier than break end time (${bEnd}) for ${DAYS[day]}.`);
+          }
+          if (bStart < start || bEnd > end) {
+            throw new Error(`Break (${bStart} – ${bEnd}) must fall within working hours (${start} – ${end}) for ${DAYS[day]}.`);
+          }
+          breaks.push({ start: bStart, end: bEnd });
+        }
+
+        weekly.push({ day, start, end, slotDuration, breaks });
+      }
+
+      if (!weekly.length) {
+        throw new Error("Please configure at least one working period.");
+      }
+
+      return weekly;
+    };
+
+    // Add rule row in create/replace form
     document.querySelector("[data-add-rule]")?.addEventListener("click", () => {
       const container = document.querySelector("[data-rules-container]");
       if (!container) return;
-      const row = document.createElement("div");
-      row.className = "schedule-rule-row";
-      row.setAttribute("data-rule-row", "");
-      row.innerHTML = `
-        <label class="admin-field">
-          <span>Day of Week</span>
-          <select name="rule_day" required>
-            <option value="1">Monday</option>
-            <option value="2">Tuesday</option>
-            <option value="3">Wednesday</option>
-            <option value="4">Thursday</option>
-            <option value="5">Friday</option>
-            <option value="6">Saturday</option>
-            <option value="0">Sunday</option>
-          </select>
-        </label>
-        <label class="admin-field">
-          <span>Start Time</span>
-          <input type="time" name="rule_start" value="09:00" required />
-        </label>
-        <label class="admin-field">
-          <span>End Time</span>
-          <input type="time" name="rule_end" value="17:00" required />
-        </label>
-        <label class="admin-field">
-          <span>Slot Duration (min)</span>
-          <select name="rule_duration" required>
-            <option value="15">15 mins</option>
-            <option value="20">20 mins</option>
-            <option value="30" selected>30 mins</option>
-            <option value="45">45 mins</option>
-            <option value="60">60 mins</option>
-          </select>
-        </label>
-        <button type="button" class="admin-action-btn danger" data-remove-rule style="margin-bottom:6px;">&times;</button>
-      `;
-      row.querySelector("[data-remove-rule]").addEventListener("click", () => row.remove());
-      container.appendChild(row);
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = createRuleRowHtml();
+      const newRow = tempDiv.firstElementChild;
+      newRow.querySelector("[data-remove-rule]").addEventListener("click", () => {
+        const rows = container.querySelectorAll("[data-rule-row]");
+        if (rows.length > 1) {
+          newRow.remove();
+        } else {
+          showToast("At least one working period is required.", "warning");
+        }
+      });
+      container.appendChild(newRow);
     });
 
-    // Bind existing remove rule buttons
-    document.querySelectorAll("[data-remove-rule]").forEach((btn) => {
+    // Bind existing remove rule buttons in create/replace form
+    document.querySelectorAll("[data-rules-container] [data-remove-rule]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
-        const rows = document.querySelectorAll("[data-rule-row]");
+        const rows = document.querySelectorAll("[data-rules-container] [data-rule-row]");
         if (rows.length > 1) {
           e.target.closest("[data-rule-row]").remove();
         } else {
@@ -350,33 +433,102 @@ export const bindScheduleView = (doctors = [], initialDoctorId = null) => {
       });
     });
 
-    // Submit Create Schedule form
+    // Submit Create/Replace Schedule form
     document.querySelector("[data-create-schedule-form]")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const form = e.target;
-      const rows = form.querySelectorAll("[data-rule-row]");
-      const weekly = [];
-
-      rows.forEach((row) => {
-        const day = Number(row.querySelector("[name='rule_day']").value);
-        const start = row.querySelector("[name='rule_start']").value;
-        const end = row.querySelector("[name='rule_end']").value;
-        const slotDuration = Number(row.querySelector("[name='rule_duration']").value);
-        weekly.push({ day, start, end, slotDuration, breaks: [] });
-      });
-
-      if (!weekly.length) {
-        showToast("Please configure at least one day.", "error");
-        return;
-      }
-
+      const container = document.querySelector("[data-rules-container]");
       try {
+        const weekly = extractWeeklyRules(container);
         await api.post(`/doctors/${doctor._id}/schedules`, { weekly });
-        showToast("Schedule created successfully.");
+        showToast(activeSchedule ? "Doctor schedule replaced successfully." : "Schedule created successfully.");
         loadDoctorSchedule(doctor._id, currentDate);
       } catch (err) {
         showToast(err.message || "Failed to save schedule", "error");
       }
+    });
+
+    // ─────────────────────────────────────────────────────────────
+    // Edit Existing Schedule Modal Workflow
+    // ─────────────────────────────────────────────────────────────
+    document.querySelector("[data-action='edit-schedule']")?.addEventListener("click", () => {
+      if (!activeSchedule) return;
+
+      const weeklyRules = (activeSchedule.weekly && activeSchedule.weekly.length)
+        ? [...activeSchedule.weekly].sort((a, b) => a.day - b.day)
+        : [{ day: 1, start: "09:00", end: "17:00", slotDuration: 30, breaks: [] }];
+
+      modalContainer.innerHTML = `
+        <div class="admin-modal-backdrop" data-modal-close>
+          <div class="admin-modal-content" onclick="event.stopPropagation()" style="max-width:760px;width:95%;">
+            <div class="admin-modal-header">
+              <div>
+                <h3 style="margin:0;">Edit Doctor Schedule</h3>
+                <small style="color:var(--muted);">Modify weekly working periods, hours and breaks for ${esc(doctor.userId?.name || "Doctor")}</small>
+              </div>
+              <button class="admin-modal-close" data-modal-close>&times;</button>
+            </div>
+            <form data-edit-schedule-form class="admin-form" style="display:flex;flex-direction:column;gap:16px;">
+              <div data-edit-rules-container style="display:flex;flex-direction:column;gap:12px;">
+                ${weeklyRules.map((rule) => createRuleRowHtml(rule)).join("")}
+              </div>
+
+              <div>
+                <button type="button" class="admin-action-btn" data-edit-add-rule>+ Add another day</button>
+              </div>
+
+              <div class="form-actions" style="margin-top:8px;">
+                <button type="button" class="admin-button secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="admin-button primary" data-edit-submit-btn>Save changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      modalContainer.querySelectorAll("[data-modal-close]").forEach((c) => c.addEventListener("click", () => { modalContainer.innerHTML = ""; }));
+
+      const editRulesContainer = modalContainer.querySelector("[data-edit-rules-container]");
+
+      // Bind remove buttons in edit modal
+      const bindEditRemoveBtns = () => {
+        editRulesContainer.querySelectorAll("[data-remove-rule]").forEach((btn) => {
+          btn.onclick = (e) => {
+            const rows = editRulesContainer.querySelectorAll("[data-rule-row]");
+            if (rows.length > 1) {
+              e.target.closest("[data-rule-row]").remove();
+            } else {
+              showToast("At least one working period is required.", "warning");
+            }
+          };
+        });
+      };
+      bindEditRemoveBtns();
+
+      // Add another day inside edit modal
+      modalContainer.querySelector("[data-edit-add-rule]").addEventListener("click", () => {
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = createRuleRowHtml();
+        const newRow = tempDiv.firstElementChild;
+        editRulesContainer.appendChild(newRow);
+        bindEditRemoveBtns();
+      });
+
+      // Submit Edit Schedule
+      modalContainer.querySelector("[data-edit-schedule-form]").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const submitBtn = modalContainer.querySelector("[data-edit-submit-btn]");
+        submitBtn.disabled = true;
+        try {
+          const weekly = extractWeeklyRules(editRulesContainer);
+          await api.patch(`/doctors/${doctor._id}/schedules/${activeSchedule._id}`, { weekly });
+          showToast("Schedule updated successfully.");
+          modalContainer.innerHTML = "";
+          loadDoctorSchedule(doctor._id, currentDate);
+        } catch (err) {
+          showToast(err.message || "Failed to update schedule", "error");
+          submitBtn.disabled = false;
+        }
+      });
     });
 
     // Add Exception button
