@@ -2,6 +2,7 @@ import Encounter from "./encounterModel.js";
 import Appointment from "../appointments/appointmentModel.js";
 import DoctorProfile from "../doctors/doctorProfileModel.js";
 import Patient from "../patients/patientModel.js";
+import Prescription from "../prescriptions/prescriptionModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
@@ -140,6 +141,23 @@ export const updateEncounter = async (req, res, next) => {
       if (appointment && appointment.status === "IN_PROGRESS") {
         appointment.status = "COMPLETED";
         await appointment.save();
+      }
+
+      // Automatically sign any DRAFT prescriptions linked to this finalised encounter
+      const draftPrescriptions = await Prescription.find({
+        encounterId: encounter._id,
+        status: "DRAFT",
+      });
+      for (const rx of draftPrescriptions) {
+        rx.status = "SIGNED";
+        rx.signedAt = rx.signedAt || new Date();
+        await rx.save();
+        await writeAuditLog(req, {
+          hospitalId: rx.hospitalId,
+          action: "PRESCRIPTION_SIGNED",
+          resource: "Prescription",
+          resourceId: rx._id,
+        });
       }
     }
     await writeAuditLog(req, {

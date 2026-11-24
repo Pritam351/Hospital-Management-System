@@ -101,10 +101,9 @@ export const patientRoute = async () => {
   // ── Role guard ───────────────────────────────────────────────────────────
   // Only PATIENT users can access the patient portal.
   if (user.role !== "PATIENT") {
-    clearSession();
-    history.replaceState({}, "", "/login");
+    history.replaceState({}, "", "/app/overview");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    showToast("Access denied. Please sign in with a patient account.", "error");
+    showToast("Access restricted to patients.", "warning");
     return true;
   }
 

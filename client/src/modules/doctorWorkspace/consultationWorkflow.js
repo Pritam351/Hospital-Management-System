@@ -875,6 +875,32 @@ const bindConsultationEvents = (
         await api.patch(`/medical-records/${newRec.record._id}/sign`, {});
       }
 
+      // 1b. Ensure prescription is saved & signed if medications were added
+      if (activeRxItems.length > 0) {
+        const notes = container.querySelector("[data-rx-notes]")?.value || "";
+        if (!currentPrescription) {
+          const res = await api.post(`/prescriptions`, {
+            encounterId: encounter._id,
+            items: activeRxItems,
+            notes,
+          });
+          currentPrescription = res.prescription;
+        } else if (currentPrescription.status === "DRAFT") {
+          const res = await api.patch(`/prescriptions/${currentPrescription._id}`, {
+            items: activeRxItems,
+            notes,
+          });
+          currentPrescription = res.prescription;
+        }
+        if (currentPrescription && currentPrescription.status === "DRAFT") {
+          const res = await api.patch(`/prescriptions/${currentPrescription._id}/sign`, {});
+          currentPrescription = res.prescription;
+        }
+      } else if (currentPrescription && currentPrescription.status === "DRAFT") {
+        const res = await api.patch(`/prescriptions/${currentPrescription._id}/sign`, {});
+        currentPrescription = res.prescription;
+      }
+
       // 2. Mark encounter completed
       await api.patch(`/encounters/${encounter._id}`, { status: "COMPLETED" });
 

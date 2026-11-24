@@ -47,19 +47,38 @@ export const listPrescriptions = async (req, res, next) => {
         hospitalId: req.user.hospitalId,
       });
       f.patientId = patient?._id || null;
+
+      // Reconcile any existing draft prescriptions whose encounter has been finalised
+      if (patient) {
+        const draftRxs = await Prescription.find({
+          hospitalId: req.user.hospitalId,
+          patientId: patient._id,
+          status: "DRAFT",
+        });
+        for (const rx of draftRxs) {
+          const enc = await Encounter.findById(rx.encounterId);
+          if (enc && ["COMPLETED", "SIGNED"].includes(enc.status)) {
+            rx.status = "SIGNED";
+            rx.signedAt = rx.signedAt || enc.updatedAt || new Date();
+            await rx.save();
+          }
+        }
+      }
+
       f.status = { $in: ["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED", "DISPENSED"] };
+    } else {
+      if (req.query.patientId) {
+        f.patientId = req.query.patientId;
+      }
+      if (req.query.status) {
+        f.status = req.query.status;
+      }
     }
     if (req.user.role === "PHARMACIST") {
       f.status = { $in: ["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED"] };
     }
-    if (req.query.patientId) {
-      f.patientId = req.query.patientId;
-    }
     if (req.query.encounterId) {
       f.encounterId = req.query.encounterId;
-    }
-    if (req.query.status) {
-      f.status = req.query.status;
     }
     const prescriptions = await Prescription.find(f)
       .populate("patientId", "firstName lastName mrn dateOfBirth gender")
@@ -93,6 +112,17 @@ export const getPrescription = async (req, res, next) => {
         userId: req.user._id,
         hospitalId: req.user.hospitalId,
       });
+
+      // Reconcile if encounter was finalised
+      if (prescription.status === "DRAFT") {
+        const enc = await Encounter.findById(prescription.encounterId);
+        if (enc && ["COMPLETED", "SIGNED"].includes(enc.status)) {
+          prescription.status = "SIGNED";
+          prescription.signedAt = prescription.signedAt || enc.updatedAt || new Date();
+          await prescription.save();
+        }
+      }
+
       if (
         !["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED", "DISPENSED"].includes(prescription.status) ||
         String(prescription.patientId?._id || prescription.patientId) !== String(patient?._id)

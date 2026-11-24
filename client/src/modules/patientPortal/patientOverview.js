@@ -5,6 +5,8 @@
  * All patient data is derived from server-side identity — never from client IDs.
  */
 
+import { statusBadge } from "../../components/common/Table.js";
+
 const esc = (value = "") =>
   String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -26,9 +28,6 @@ const fmtDateTime = (dateStr) => {
     });
   } catch { return String(dateStr); }
 };
-
-const statusBadge = (status) =>
-  `<span class="badge badge-${String(status || "").toLowerCase()}">${esc(status || "—")}</span>`;
 
 export const renderPatientOverview = (user, appointments, records, prescriptions, invoices) => {
   const upcoming = appointments.filter((a) =>

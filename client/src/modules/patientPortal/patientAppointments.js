@@ -6,6 +6,7 @@
  */
 import { api } from "../../core/api/apiClient.js";
 import { showToast } from "../../components/common/Toast.js";
+import { statusBadge } from "../../components/common/Table.js";
 
 const esc = (value = "") =>
   String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -19,9 +20,6 @@ const fmtDateTime = (dateStr) => {
     });
   } catch { return String(dateStr); }
 };
-
-const statusBadge = (status) =>
-  `<span class="badge badge-${String(status || "").toLowerCase()}">${esc(status || "—")}</span>`;
 
 const cancellable = (status) => status === "PENDING";
 

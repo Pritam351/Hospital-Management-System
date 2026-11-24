@@ -614,6 +614,28 @@ label {
 .modal-card { background: #fff; border-radius: 8px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); border: 1px solid var(--border); }
 .tab-group .tab-btn.active { color: var(--primary); font-weight: 600; }
 
+/* MEDCORE Phase 4 Patient Portal Profile Styles */
+.profile-wrapper { max-width: 960px; }
+.profile-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.profile-cards-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 20px; }
+.profile-address-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.profile-address-grid .full-span { grid-column: 1 / -1; }
+.profile-actions { display: flex; justify-content: flex-end; gap: 12px; align-items: center; margin-top: 20px; }
+
+@media (max-width: 768px) {
+  .profile-grid-2,
+  .profile-cards-row,
+  .profile-address-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-actions {
+    flex-direction: column-reverse;
+  }
+  .profile-actions .admin-button {
+    width: 100%;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden;
