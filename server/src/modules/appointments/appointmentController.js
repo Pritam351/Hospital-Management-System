@@ -188,6 +188,18 @@ export const listAppointments = async (req, res, next) => {
       })
       .populate("patientId", "firstName lastName mrn phone")
       .sort({ startAt: 1 });
+
+    // For completed appointments missing completedAt, safely backfill from updatedAt or startAt
+    const uncompletedAt = appointments.filter((a) => a.status === "COMPLETED" && !a.completedAt);
+    if (uncompletedAt.length > 0) {
+      for (const appt of uncompletedAt) {
+        appt.completedAt = appt.updatedAt || appt.startAt;
+        await Appointment.updateOne({ _id: appt._id }, { completedAt: appt.completedAt }).catch(
+          () => {}
+        );
+      }
+    }
+
     res.json({ success: true, data: { appointments } });
   } catch (error) {
     next(error);
@@ -309,6 +321,9 @@ export const changeStatus = async (req, res, next) => {
       appointment.cancellationReason = req.body.reason || "";
       appointment.cancelledBy = req.user._id || req.user.id;
       appointment.cancelledAt = new Date();
+    }
+    if (nextStatus === "COMPLETED") {
+      appointment.completedAt = appointment.completedAt || new Date();
     }
     await appointment.save();
     await writeAuditLog(req, {

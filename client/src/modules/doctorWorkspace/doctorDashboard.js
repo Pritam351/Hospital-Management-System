@@ -39,17 +39,22 @@ export const renderDoctorDashboard = (appointments = [], user = {}) => {
   // 3. In Consultation: Status IN_PROGRESS for that doctor and today's date
   const inProgressCount = todayAppts.filter((a) => a.status === "IN_PROGRESS").length;
 
-  // 4. Completed Consultations: Status COMPLETED for that doctor and today's date
-  const completedCount = todayAppts.filter((a) => a.status === "COMPLETED").length;
+  // 4. Completed Consultations: consultations actually finalised today, based on completedAt (or fallback)
+  const completedAppts = appointments.filter((a) => {
+    if (a.status !== "COMPLETED") return false;
+    const completionDate = a.completedAt || a.updatedAt || a.startAt;
+    return getLocalDateStr(completionDate) === todayStr;
+  });
+  const completedCount = completedAppts.length;
 
-  // Upcoming appointments: strictly scheduled AFTER today's date (or later today), non-cancelled by default
+  // Upcoming appointments: strictly scheduled in the future, excluding terminal statuses (COMPLETED, CANCELLED, NO_SHOW)
+  const terminalStatuses = ["COMPLETED", "CANCELLED", "NO_SHOW"];
   const now = new Date();
   const upcomingAppts = appointments
     .filter((a) => {
+      if (terminalStatuses.includes(a.status)) return false;
       const apptDate = new Date(a.startAt);
-      const isFutureOrLaterToday = apptDate.getTime() >= now.getTime();
-      const isNotCancelledOrNoShow = !["CANCELLED", "NO_SHOW"].includes(a.status);
-      return isFutureOrLaterToday && isNotCancelledOrNoShow;
+      return apptDate.getTime() >= now.getTime();
     })
     .sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
 

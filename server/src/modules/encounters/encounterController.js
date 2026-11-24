@@ -140,6 +140,7 @@ export const updateEncounter = async (req, res, next) => {
       const appointment = await Appointment.findOne(scope(req, { _id: encounter.appointmentId }));
       if (appointment && appointment.status === "IN_PROGRESS") {
         appointment.status = "COMPLETED";
+        appointment.completedAt = appointment.completedAt || new Date();
         await appointment.save();
       }
 

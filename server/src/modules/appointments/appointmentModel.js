@@ -34,6 +34,7 @@ const appointmentSchema = new mongoose.Schema(
     cancellationReason: { type: String, trim: true, maxlength: 500, default: "" },
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     cancelledAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
     // Public appointment requests are intentionally unauthenticated; authenticated
     // workflow appointments retain their actor reference.
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
