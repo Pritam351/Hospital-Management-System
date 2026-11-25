@@ -22,6 +22,7 @@ import { renderDoctorDashboard, bindDoctorDashboard } from "../modules/doctorWor
 import { renderPrescriptionsView, bindPrescriptionsView } from "../modules/prescriptions/prescriptionManagement.js";
 import { renderLabTechnicianDashboard, bindLabTechnicianDashboard } from "../modules/laboratory/labTechnicianDashboard.js";
 import { renderPharmacistDashboard, bindPharmacistDashboard } from "../modules/pharmacy/pharmacistDashboard.js";
+import { renderHospitalAdminPharmacy, bindHospitalAdminPharmacy } from "../modules/pharmacy/stockReceiving.js";
 import { renderBillingDashboard, bindBillingDashboard } from "../modules/billing/billingDashboard.js";
 
 const app = document.querySelector("#app");
@@ -544,20 +545,29 @@ export const route = async () => {
     return true;
   }
 
-  // 13. Pharmacy — dedicated dispensing workspace for PHARMACIST; medicine list for others
+  // 13. Pharmacy — dedicated dispensing workspace for PHARMACIST; catalogue + stock receiving for HOSPITAL_ADMIN; medicine list for others
   if (section === "pharmacy") {
     app.innerHTML = dashboardLayout(user, section, "Pharmacy", loader("Loading pharmacy workspace"));
     bindShell();
     try {
-      const [rxRes, batchRes] = await Promise.all([
-        api.get("/prescriptions").catch(() => ({ prescriptions: [] })),
-        api.get("/pharmacy/batches").catch(() => ({ batches: [] })),
-      ]);
-      const prescriptions = rxRes.prescriptions || [];
-      const batches = batchRes.batches || [];
       if (user.role === "PHARMACIST") {
+        const [rxRes, batchRes] = await Promise.all([
+          api.get("/prescriptions").catch(() => ({ prescriptions: [] })),
+          api.get("/pharmacy/batches").catch(() => ({ batches: [] })),
+        ]);
+        const prescriptions = rxRes.prescriptions || [];
+        const batches = batchRes.batches || [];
         document.querySelector(".admin-main").innerHTML = renderPharmacistDashboard(prescriptions, batches);
         bindPharmacistDashboard(prescriptions, batches, () => route());
+      } else if (user.role === "HOSPITAL_ADMIN") {
+        const [medRes, batchRes] = await Promise.all([
+          api.get("/pharmacy/medicines"),
+          api.get("/pharmacy/batches").catch(() => ({ batches: [] })),
+        ]);
+        const medicines = medRes.medicines || [];
+        const batches = batchRes.batches || [];
+        document.querySelector(".admin-main").innerHTML = renderHospitalAdminPharmacy(medicines, batches);
+        bindHospitalAdminPharmacy(() => route());
       } else {
         const config = moduleConfig["pharmacy"];
         const data = await api.get(config.path);

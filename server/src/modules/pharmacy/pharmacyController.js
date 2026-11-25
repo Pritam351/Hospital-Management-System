@@ -61,17 +61,47 @@ export const updateMedicine = async (req, res, next) => {
 };
 export const createBatch = async (req, res, next) => {
   try {
+    const qty = Number(req.body.initialQuantity);
+    const purchasePrice = Number(req.body.purchasePrice);
+    const sellingPrice = Number(req.body.sellingPrice);
+    const batchNumber = req.body.batchNumber?.trim().toUpperCase();
+
+    if (!batchNumber) {
+      throw httpError(400, "Batch number is required");
+    }
+    if (!Number.isInteger(qty) || qty <= 0) {
+      throw httpError(400, "Initial quantity must be a positive integer");
+    }
+    if (
+      !Number.isFinite(purchasePrice) ||
+      purchasePrice < 0 ||
+      !Number.isFinite(sellingPrice) ||
+      sellingPrice < 0
+    ) {
+      throw httpError(400, "Purchase and selling prices must be non-negative numbers");
+    }
+    if (
+      !req.body.expiryDate ||
+      Number.isNaN(new Date(req.body.expiryDate).getTime()) ||
+      new Date(req.body.expiryDate) <= new Date()
+    ) {
+      throw httpError(400, "Active medicine and future expiry date are required");
+    }
+
     const medicine = await Medicine.findOne(
       scope(req, { _id: req.body.medicineId, isActive: true })
     );
-    if (!medicine || new Date(req.body.expiryDate) <= new Date()) {
+    if (!medicine) {
       throw httpError(400, "Active medicine and future expiry date are required");
     }
     const batch = await Batch.create({
       ...req.body,
       hospitalId: req.user.hospitalId,
-      availableQuantity: req.body.initialQuantity,
-      batchNumber: req.body.batchNumber?.toUpperCase(),
+      initialQuantity: qty,
+      availableQuantity: qty,
+      purchasePrice,
+      sellingPrice,
+      batchNumber,
     });
     await Movement.create({
       hospitalId: batch.hospitalId,

@@ -19,6 +19,7 @@
 import { api } from "../../core/api/apiClient.js";
 import { showToast } from "../../components/common/Toast.js";
 import { statusBadge } from "../../components/common/Table.js";
+import { renderReceiveStockForm, bindReceiveStockForm } from "./stockReceiving.js";
 
 const esc = (val = "") =>
   String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -174,12 +175,15 @@ export const renderPrescriptionsTable = (prescriptions = []) => {
 // ─── Inventory Panel ──────────────────────────────────────────────────────────
 
 const renderInventoryPanel = (batches = []) => {
-  if (!batches.length) {
-    return `<section class="admin-state"><h2>No inventory batches found</h2><p>Add medicine batches to populate the inventory.</p></section>`;
-  }
-
   const now = new Date();
   return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+      <p style="margin:0;font-size:13px;color:var(--muted);">Active, low-stock and expired stock batches in your hospital pharmacy.</p>
+      <button type="button" class="admin-button primary" data-pharma-receive-btn>+ Receive Stock</button>
+    </div>
+    ${!batches.length
+      ? `<section class="admin-state"><h2>No inventory batches found</h2><p>Click "+ Receive Stock" to add a batch for a medicine in the catalogue.</p></section>`
+      : `
     <div class="table-scroll">
       <table class="data-table">
         <thead>
@@ -223,7 +227,7 @@ const renderInventoryPanel = (batches = []) => {
           }).join("")}
         </tbody>
       </table>
-    </div>
+    </div>`}
   `;
 };
 
@@ -320,6 +324,39 @@ export const bindPharmacistDashboard = (prescriptions = [], batches = [], onRefr
 
   // Refresh
   document.querySelector("[data-pharma-refresh-btn]")?.addEventListener("click", onRefresh);
+
+  // Receive Stock modal
+  document.querySelector("[data-pharma-receive-btn]")?.addEventListener("click", async () => {
+    if (!modalContainer) return;
+    let medicines = [];
+    try {
+      const res = await api.get("/pharmacy/medicines");
+      medicines = res.medicines || [];
+    } catch { /* ignore */ }
+
+    modalContainer.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop>
+        <div class="modal-card" style="max-width:680px;width:95vw;max-height:92vh;overflow-y:auto;">
+          <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--secondary-surface,#F0F4F6);">
+            <h3 style="margin:0;font-size:16px;">Receive Stock Batch</h3>
+            <button type="button" class="admin-button secondary" data-modal-close style="padding:4px 10px;font-size:13px;">✕ Close</button>
+          </div>
+          <div style="padding:20px;">
+            ${renderReceiveStockForm(medicines)}
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { modalContainer.innerHTML = ""; };
+    modalContainer.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
+    modalContainer.querySelector("[data-modal-backdrop]")?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+    bindReceiveStockForm(modalContainer, () => {
+      close();
+      onRefresh();
+    });
+  });
 
   bindTableActions();
 };
