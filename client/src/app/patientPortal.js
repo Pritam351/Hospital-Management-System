@@ -24,7 +24,7 @@ import { renderPatientProfile, bindPatientProfile } from "../modules/patientPort
 import { renderPatientAppointments, bindPatientAppointments } from "../modules/patientPortal/patientAppointments.js";
 import { renderPatientRecords } from "../modules/patientPortal/patientRecords.js";
 import { renderPatientPrescriptions } from "../modules/patientPortal/patientPrescriptions.js";
-import { renderPatientBilling } from "../modules/patientPortal/patientBilling.js";
+import { renderPatientBilling, bindPatientBilling } from "../modules/patientPortal/patientBilling.js";
 import { renderPatientLabReports } from "../modules/patientPortal/patientLaboratory.js";
 
 const app = document.querySelector("#app");
@@ -202,13 +202,19 @@ export const patientRoute = async () => {
     return true;
   }
 
-  // 6. Billing
+  // 6. Billing & Receipts
   if (section === "billing") {
-    app.innerHTML = patientLayout(user, section, "Bills & Invoices", loader("Loading your invoices"));
+    app.innerHTML = patientLayout(user, section, "Bills & Invoices", loader("Loading your invoices and receipts"));
     bindShell();
     try {
-      const res = await api.get("/billing/invoices");
-      document.querySelector(".admin-main").innerHTML = renderPatientBilling(res.invoices || []);
+      const [invRes, rctRes] = await Promise.all([
+        api.get("/billing/invoices"),
+        api.get("/billing/receipts").catch(() => ({ receipts: [] })),
+      ]);
+      const invoices = invRes.invoices || [];
+      const receipts = rctRes.receipts || [];
+      document.querySelector(".admin-main").innerHTML = renderPatientBilling(invoices, receipts);
+      bindPatientBilling(receipts);
     } catch (err) {
       document.querySelector(".admin-main").innerHTML = errorPanel("Billing unavailable", err.message, true);
       document.querySelector("[data-retry]")?.addEventListener("click", patientRoute);

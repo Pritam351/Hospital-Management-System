@@ -12,6 +12,7 @@ import {
   pay,
   payments,
   getPayment,
+  listReceipts,
   getReceipt,
 } from "./billingController.js";
 import { validateObjectId } from "../hospitals/hospitalValidation.js";
@@ -55,6 +56,11 @@ router.get(
   authorize("HOSPITAL_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "PATIENT"),
   validateObjectId,
   getPayment
+);
+router.get(
+  "/receipts",
+  authorize("HOSPITAL_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "PATIENT"),
+  listReceipts
 );
 router.get(
   "/receipts/:id",

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Medicine from "./medicineModel.js";
 import Batch from "./medicineBatchModel.js";
 import Movement from "./stockMovementModel.js";
@@ -177,142 +178,327 @@ export const pharmacyPrescriptions = async (req, res, next) => {
     next(e);
   }
 };
+/**
+ * Dispense medicines for a signed/active/partially-dispensed prescription.
+ *
+ * Safety guarantees:
+ *   - Atomically claims the prescription to prevent concurrent duplicate dispensing.
+ *   - Validates remaining quantities against prior non-cancelled dispensations.
+ *   - Atomically deducts stock only from non-expired, non-recalled batches with sufficient stock.
+ *   - Generates the billing invoice within the same transaction (or rolls back all
+ *     writes via compensating actions if standalone MongoDB does not support transactions).
+ *   - Never returns success if invoice generation fails.
+ */
 export const dispense = async (req, res, next) => {
   try {
-    const prescription = await Prescription.findOne(
+    if (!req.body?.prescriptionId || !Array.isArray(req.body.items) || !req.body.items.length) {
+      throw httpError(400, "Dispensable prescription and items are required");
+    }
+
+    // Atomically claim the prescription so two concurrent requests cannot dispense it simultaneously.
+    const prescription = await Prescription.findOneAndUpdate(
       scope(req, {
         _id: req.body.prescriptionId,
         status: { $in: ["SIGNED", "ACTIVE", "PARTIALLY_DISPENSED"] },
-      })
+      }),
+      { $set: { status: "DISPENSED" } },
+      { returnDocument: "before" }
     );
-    if (!prescription || !Array.isArray(req.body.items) || !req.body.items.length) {
-      throw httpError(400, "Dispensable prescription and items are required");
-    }
-    const items = [];
-    for (const input of req.body.items) {
-      const prescribed = prescription.items[input.prescriptionItemIndex];
-      if (!prescribed || input.quantity > prescribed.quantity || input.quantity < 1) {
-        throw httpError(400, "Invalid prescribed quantity");
-      }
-      const batch = await Batch.findOneAndUpdate(
-        scope(req, {
-          _id: input.batchId,
-          medicineId: input.medicineId,
-          availableQuantity: { $gte: input.quantity },
-          expiryDate: { $gt: new Date() },
-          recalled: false,
-        }),
-        { $inc: { availableQuantity: -input.quantity } },
-        { new: true }
-      );
-      if (!batch) {
-        throw httpError(409, "Batch is expired, recalled, or has insufficient stock");
-      }
-      items.push({
-        prescriptionItemIndex: input.prescriptionItemIndex,
-        medicineId: input.medicineId,
-        batchId: batch._id,
-        quantity: input.quantity,
-        unitPrice: batch.sellingPrice,
-      });
-    }
-    const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-    const disp = await Dispensation.create({
-      hospitalId: prescription.hospitalId,
-      dispensationNumber: `DSP-${Date.now()}-${String(prescription._id).slice(-4)}`,
-      prescriptionId: prescription._id,
-      patientId: prescription.patientId,
-      pharmacistId: req.user._id,
-      items,
-      total,
-      status: "COMPLETED",
-    });
-    await Promise.all(
-      items.map((item) =>
-        Movement.create({
-          hospitalId: disp.hospitalId,
-          batchId: item.batchId,
-          medicineId: item.medicineId,
-          type: "DISPENSE",
-          quantity: -item.quantity,
-          reason: "Prescription dispensing",
-          performedBy: req.user._id,
-          referenceId: disp._id,
-        })
-      )
-    );
-    prescription.status = "DISPENSED";
-    await prescription.save();
-    await audit(req, "PRESCRIPTION_DISPENSED", "Dispensation", disp);
 
-    // ── Generate billing invoice for the dispensation ──────────────────────────
+    if (!prescription) {
+      throw httpError(
+        409,
+        "Prescription is unavailable, already dispensed, or currently being processed"
+      );
+    }
+
+    const originalStatus = prescription.status;
+
+    const releaseClaimOnError = async () => {
+      await Prescription.updateOne(
+        { _id: prescription._id },
+        { $set: { status: originalStatus } }
+      ).catch(() => {});
+    };
+
+    // Compute already-dispensed quantities per item index to support safe partial dispensing.
+    let priorDispensations = [];
     try {
-      const dispensedItems = await Promise.all(
-        items.map(async (item) => {
-          const medicine = await Medicine.findById(item.medicineId);
-          const medName = medicine?.name || "Medicine";
-          const serviceCode = `PHARM-${String(item.medicineId).slice(-6).toUpperCase()}`;
-          const service = await BillingService.findOneAndUpdate(
-            { hospitalId: prescription.hospitalId, code: serviceCode },
-            {
-              $setOnInsert: {
-                hospitalId: prescription.hospitalId,
-                code: serviceCode,
-                name: medName,
-                category: "PHARMACY",
-                description: `${medName} (dispensed)`,
-                price: item.unitPrice,
-                isActive: true,
-              },
-            },
-            { upsert: true, new: true }
-          );
-          return {
-            description: medName,
-            serviceId: service._id,
-            sourceType: "DISPENSATION",
-            sourceId: disp._id,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            discount: 0,
-            taxRate: 0,
-            lineTotal: item.quantity * item.unitPrice,
-          };
-        })
-      );
-
-      const alreadyBilled = await Invoice.exists({
+      priorDispensations = await Dispensation.find({
         hospitalId: prescription.hospitalId,
-        "items.sourceType": "DISPENSATION",
-        "items.sourceId": disp._id,
+        prescriptionId: prescription._id,
         status: { $ne: "CANCELLED" },
       });
-
-      if (!alreadyBilled) {
-        const invTotal = dispensedItems.reduce((s, i) => s + i.lineTotal, 0);
-        await Invoice.create({
-          hospitalId: prescription.hospitalId,
-          patientId: prescription.patientId,
-          encounterId: prescription.encounterId || null,
-          items: dispensedItems,
-          subtotal: invTotal,
-          discountTotal: 0,
-          taxTotal: 0,
-          total: invTotal,
-          outstandingBalance: invTotal,
-          status: "ISSUED",
-          invoiceNumber: `INV-PHARM-${Date.now()}-${String(disp._id).slice(-4).toUpperCase()}`,
-        });
-      }
-    } catch (invErr) {
-      // Log but do not fail the dispensation if invoice generation fails
-      console.error("Pharmacy invoice generation failed:", invErr.message);
+    } catch (err) {
+      await releaseClaimOnError();
+      throw err;
     }
 
-    res.status(201).json({ success: true, data: { dispensation: disp } });
+    const dispensedByIndex = new Map();
+    for (const prior of priorDispensations) {
+      for (const item of prior.items || []) {
+        const prev = dispensedByIndex.get(item.prescriptionItemIndex) || 0;
+        dispensedByIndex.set(item.prescriptionItemIndex, prev + item.quantity);
+      }
+    }
+
+    // Validate requested items before mutating batches.
+    const seenIndices = new Set();
+    for (const input of req.body.items) {
+      const idx = input.prescriptionItemIndex;
+      if (!Number.isInteger(idx) || seenIndices.has(idx)) {
+        await releaseClaimOnError();
+        throw httpError(400, "Valid unique prescription item index is required");
+      }
+      seenIndices.add(idx);
+
+      const prescribed = prescription.items[idx];
+      const alreadyDispensed = dispensedByIndex.get(idx) || 0;
+      const remaining = prescribed ? prescribed.quantity - alreadyDispensed : 0;
+
+      if (
+        !prescribed ||
+        !Number.isInteger(input.quantity) ||
+        input.quantity < 1 ||
+        input.quantity > remaining
+      ) {
+        await releaseClaimOnError();
+        throw httpError(400, "Invalid prescribed quantity");
+      }
+    }
+
+    let session = null;
+    let useTransaction = false;
+    try {
+      session = await mongoose.startSession();
+      session.startTransaction();
+      useTransaction = true;
+    } catch {
+      if (session) {
+        await session.endSession();
+        session = null;
+      }
+      useTransaction = false;
+    }
+
+    const executeDispense = async (activeSession) => {
+      const opts = activeSession ? { session: activeSession } : {};
+      const deductedBatches = [];
+      let createdDisp = null;
+      const createdMovementIds = [];
+      let createdInvoice = null;
+
+      try {
+        const items = [];
+        for (const input of req.body.items) {
+          const batch = await Batch.findOneAndUpdate(
+            scope(req, {
+              _id: input.batchId,
+              medicineId: input.medicineId,
+              availableQuantity: { $gte: input.quantity },
+              expiryDate: { $gt: new Date() },
+              recalled: false,
+            }),
+            { $inc: { availableQuantity: -input.quantity } },
+            { returnDocument: "after", ...opts }
+          );
+          if (!batch) {
+            throw httpError(409, "Batch is expired, recalled, or has insufficient stock");
+          }
+          deductedBatches.push({ batchId: batch._id, quantity: input.quantity });
+          items.push({
+            prescriptionItemIndex: input.prescriptionItemIndex,
+            medicineId: input.medicineId,
+            batchId: batch._id,
+            quantity: input.quantity,
+            unitPrice: batch.sellingPrice,
+          });
+        }
+
+        // Determine if prescription is fully or partially dispensed after this dispensation.
+        const updatedByIndex = new Map(dispensedByIndex);
+        for (const item of items) {
+          const prev = updatedByIndex.get(item.prescriptionItemIndex) || 0;
+          updatedByIndex.set(item.prescriptionItemIndex, prev + item.quantity);
+        }
+        const allItemsDispensed = prescription.items.every((prescribedItem, idx) => {
+          return (updatedByIndex.get(idx) || 0) >= prescribedItem.quantity;
+        });
+
+        const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+        const dispPayload = {
+          hospitalId: prescription.hospitalId,
+          dispensationNumber: `DSP-${Date.now()}-${String(prescription._id).slice(-4)}`,
+          prescriptionId: prescription._id,
+          patientId: prescription.patientId,
+          pharmacistId: req.user._id,
+          items,
+          total,
+          status: allItemsDispensed ? "COMPLETED" : "PARTIAL",
+        };
+
+        if (activeSession) {
+          const created = await Dispensation.create([dispPayload], { session: activeSession });
+          createdDisp = created[0];
+        } else {
+          createdDisp = await Dispensation.create(dispPayload);
+        }
+
+        for (const item of items) {
+          const movePayload = {
+            hospitalId: createdDisp.hospitalId,
+            batchId: item.batchId,
+            medicineId: item.medicineId,
+            type: "DISPENSE",
+            quantity: -item.quantity,
+            reason: "Prescription dispensing",
+            performedBy: req.user._id,
+            referenceId: createdDisp._id,
+          };
+          const createdMove = activeSession
+            ? (await Movement.create([movePayload], { session: activeSession }))[0]
+            : await Movement.create(movePayload);
+          createdMovementIds.push(createdMove._id);
+        }
+
+        const targetRxStatus = allItemsDispensed ? "DISPENSED" : "PARTIALLY_DISPENSED";
+        await Prescription.updateOne(
+          { _id: prescription._id },
+          { $set: { status: targetRxStatus } },
+          opts
+        );
+
+        createdInvoice = await _createPharmacyBillingInvoice(
+          createdDisp,
+          items,
+          prescription,
+          activeSession
+        );
+
+        return { disp: createdDisp, invoice: createdInvoice, prescriptionStatus: targetRxStatus };
+      } catch (err) {
+        if (!activeSession) {
+          // Compensating rollback for standalone MongoDB
+          for (const b of deductedBatches) {
+            await Batch.updateOne(
+              { _id: b.batchId },
+              { $inc: { availableQuantity: b.quantity } }
+            ).catch(() => {});
+          }
+          if (createdMovementIds.length) {
+            await Movement.deleteMany({ _id: { $in: createdMovementIds } }).catch(() => {});
+          }
+          if (createdInvoice?._id) {
+            await Invoice.deleteOne({ _id: createdInvoice._id }).catch(() => {});
+          }
+          if (createdDisp?._id) {
+            await Dispensation.deleteOne({ _id: createdDisp._id }).catch(() => {});
+          }
+          await releaseClaimOnError();
+        }
+        throw err;
+      }
+    };
+
+    let result;
+    if (useTransaction) {
+      try {
+        result = await executeDispense(session);
+        await session.commitTransaction();
+        await session.endSession();
+      } catch (err) {
+        if (session) {
+          await session.abortTransaction();
+          await session.endSession();
+        }
+        await releaseClaimOnError();
+        throw err;
+      }
+    } else {
+      result = await executeDispense(null);
+    }
+
+    await audit(req, "PRESCRIPTION_DISPENSED", "Dispensation", result.disp);
+    res.status(201).json({
+      success: true,
+      data: {
+        dispensation: result.disp,
+        invoice: result.invoice,
+        prescriptionStatus: result.prescriptionStatus,
+      },
+    });
   } catch (e) {
     next(e);
   }
+};
+
+const _createPharmacyBillingInvoice = async (disp, items, prescription, session = null) => {
+  const opts = session ? { session } : {};
+  const dispensedItems = await Promise.all(
+    items.map(async (item) => {
+      const medicine = await Medicine.findById(item.medicineId).session(session || null);
+      const medName = medicine?.name || "Medicine";
+      const serviceCode = `PHARM-${String(item.medicineId).slice(-6).toUpperCase()}`;
+      const service = await BillingService.findOneAndUpdate(
+        { hospitalId: prescription.hospitalId, code: serviceCode },
+        {
+          $setOnInsert: {
+            hospitalId: prescription.hospitalId,
+            code: serviceCode,
+            name: medName,
+            category: "PHARMACY",
+            description: `${medName} (dispensed)`,
+            price: item.unitPrice,
+            isActive: true,
+          },
+        },
+        { upsert: true, returnDocument: "after", ...opts }
+      );
+      return {
+        description: medName,
+        serviceId: service._id,
+        sourceType: "DISPENSATION",
+        sourceId: disp._id,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        discount: 0,
+        taxRate: 0,
+        lineTotal: item.quantity * item.unitPrice,
+      };
+    })
+  );
+
+  const alreadyBilled = await Invoice.exists({
+    hospitalId: prescription.hospitalId,
+    "items.sourceType": "DISPENSATION",
+    "items.sourceId": disp._id,
+    status: { $ne: "CANCELLED" },
+  }).session(session || null);
+
+  if (alreadyBilled) {
+    throw httpError(409, "Dispensation has already been billed");
+  }
+
+  const invTotal = dispensedItems.reduce((s, i) => s + i.lineTotal, 0);
+  const invoicePayload = {
+    hospitalId: prescription.hospitalId,
+    patientId: prescription.patientId,
+    encounterId: prescription.encounterId || null,
+    items: dispensedItems,
+    subtotal: invTotal,
+    discountTotal: 0,
+    taxTotal: 0,
+    total: invTotal,
+    outstandingBalance: invTotal,
+    status: "ISSUED",
+    invoiceNumber: `INV-PHARM-${Date.now()}-${String(disp._id).slice(-4).toUpperCase()}`,
+  };
+
+  if (session) {
+    const createdInvoices = await Invoice.create([invoicePayload], { session });
+    return createdInvoices[0];
+  }
+  return Invoice.create(invoicePayload);
 };
 export const listDispensations = async (req, res, next) => {
   try {

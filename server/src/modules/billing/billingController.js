@@ -284,9 +284,35 @@ export const getPayment = async (req, res, next) => {
     next(e);
   }
 };
+export const listReceipts = async (req, res, next) => {
+  try {
+    const f = scope(req, {});
+    if (req.user.role === "PATIENT") {
+      const patient = await Patient.findOne({
+        userId: req.user._id,
+        hospitalId: req.user.hospitalId,
+      });
+      f.patientId = patient?._id || null;
+    } else if (req.query.patientId) {
+      f.patientId = req.query.patientId;
+    }
+    if (req.query.invoiceId) {
+      f.invoiceId = req.query.invoiceId;
+    }
+    const receipts = await Receipt.find(f)
+      .populate("invoiceId", "invoiceNumber total status")
+      .populate("paymentId", "paymentNumber method referenceNumber createdAt")
+      .sort({ createdAt: -1 });
+    res.json({ success: true, data: { receipts } });
+  } catch (e) {
+    next(e);
+  }
+};
 export const getReceipt = async (req, res, next) => {
   try {
-    const receipt = await Receipt.findOne(scope(req, { _id: req.params.id }));
+    const receipt = await Receipt.findOne(scope(req, { _id: req.params.id }))
+      .populate("invoiceId", "invoiceNumber total status")
+      .populate("paymentId", "paymentNumber method referenceNumber createdAt");
     if (!receipt) {
       throw httpError(404, "Receipt not found");
     }
