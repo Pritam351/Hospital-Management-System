@@ -21,6 +21,7 @@ import { renderWaitingQueueView, bindWaitingQueueView } from "../modules/queue/w
 import { renderDoctorDashboard, bindDoctorDashboard } from "../modules/doctorWorkspace/doctorDashboard.js";
 import { renderPrescriptionsView, bindPrescriptionsView } from "../modules/prescriptions/prescriptionManagement.js";
 import { renderLabTechnicianDashboard, bindLabTechnicianDashboard } from "../modules/laboratory/labTechnicianDashboard.js";
+import { renderDoctorLabDashboard, bindDoctorLabDashboard } from "../modules/laboratory/doctorLabDashboard.js";
 import { renderPharmacistDashboard, bindPharmacistDashboard } from "../modules/pharmacy/pharmacistDashboard.js";
 import { renderHospitalAdminPharmacy, bindHospitalAdminPharmacy } from "../modules/pharmacy/stockReceiving.js";
 import { renderBillingDashboard, bindBillingDashboard } from "../modules/billing/billingDashboard.js";
@@ -532,8 +533,12 @@ export const route = async () => {
       if (user.role === "LAB_TECHNICIAN") {
         document.querySelector(".admin-main").innerHTML = renderLabTechnicianDashboard(orders);
         bindLabTechnicianDashboard(orders, () => route());
+      } else if (user.role === "DOCTOR" || user.role === "NURSE") {
+        // Doctors and nurses: custom dashboard with View Report button for released orders
+        document.querySelector(".admin-main").innerHTML = renderDoctorLabDashboard(orders);
+        bindDoctorLabDashboard(orders, () => route());
       } else {
-        // Doctors, admins, nurses: show order list using existing generic renderer
+        // Admins, receptionists: show order list using existing generic renderer
         const config = moduleConfig["laboratory"];
         document.querySelector(".admin-main").innerHTML = renderModule(config, orders);
         bindModule(config, orders);

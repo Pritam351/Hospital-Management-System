@@ -321,7 +321,11 @@ export const listOrders = async (req, res, next) => {
     }
     const orders = await Order.find(f)
       .populate("patientId", "firstName lastName mrn phone")
-      .populate("doctorId", "specialisation")
+      .populate({
+        path: "doctorId",
+        select: "specialisation",
+        populate: { path: "userId", select: "name" },
+      })
       .sort({ createdAt: -1 });
     res.json({ success: true, data: { orders } });
   } catch (e) {
@@ -595,12 +599,34 @@ export const resultAction = (action) => {
         result.releasedBy = req.user._id;
       }
       await result.save();
-      if (action === "RELEASED") {
-        await Order.updateOne(
-          { _id: result.orderId, status: "VERIFIED" },
-          { $set: { status: "RELEASED" } }
+
+      // ── Advance the parent order's status to match the result action ──────
+      // After verifying: check if ALL results for the order are VERIFIED or beyond,
+      // then promote the order from RESULT_ENTERED → VERIFIED.
+      // After releasing: promote the order from VERIFIED → RELEASED once all results
+      // for the order are RELEASED.
+      if (action === "VERIFIED") {
+        const allResults = await Result.find({ orderId: result.orderId });
+        const allVerifiedOrReleased = allResults.every((r) =>
+          ["VERIFIED", "RELEASED"].includes(r.status)
         );
+        if (allVerifiedOrReleased) {
+          await Order.updateOne(
+            { _id: result.orderId, status: "RESULT_ENTERED" },
+            { $set: { status: "VERIFIED" } }
+          );
+        }
+      } else if (action === "RELEASED") {
+        const allResults = await Result.find({ orderId: result.orderId });
+        const allReleased = allResults.every((r) => r.status === "RELEASED");
+        if (allReleased) {
+          await Order.updateOne(
+            { _id: result.orderId, status: { $in: ["VERIFIED", "RESULT_ENTERED"] } },
+            { $set: { status: "RELEASED" } }
+          );
+        }
       }
+
       await audit(req, `LAB_RESULT_${action}`, "LaboratoryResult", result);
       res.json({ success: true, data: { result } });
     } catch (e) {

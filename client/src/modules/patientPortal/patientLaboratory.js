@@ -96,7 +96,7 @@ export const renderPatientLabReports = (orders = [], resultsMap = new Map()) => 
           </div>
         </div>
 
-        ${resultsRows
+        ${resultsRows.length
           ? `<div style="border:1px solid var(--border);border-radius:6px;overflow-x:auto;">
               <table class="data-table" style="margin:0;width:100%;font-size:13px;">
                 <thead>
