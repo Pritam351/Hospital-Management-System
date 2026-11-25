@@ -20,6 +20,9 @@ import { renderPatientsView, bindPatientsView } from "../modules/patients/patien
 import { renderWaitingQueueView, bindWaitingQueueView } from "../modules/queue/waitingQueue.js";
 import { renderDoctorDashboard, bindDoctorDashboard } from "../modules/doctorWorkspace/doctorDashboard.js";
 import { renderPrescriptionsView, bindPrescriptionsView } from "../modules/prescriptions/prescriptionManagement.js";
+import { renderLabTechnicianDashboard, bindLabTechnicianDashboard } from "../modules/laboratory/labTechnicianDashboard.js";
+import { renderPharmacistDashboard, bindPharmacistDashboard } from "../modules/pharmacy/pharmacistDashboard.js";
+import { renderBillingDashboard, bindBillingDashboard } from "../modules/billing/billingDashboard.js";
 
 const app = document.querySelector("#app");
 const esc = (value = "") => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -518,9 +521,90 @@ export const route = async () => {
     return true;
   }
 
-  // 10. Fallback generic module renderer (Laboratory, Pharmacy, Billing, Users, Hospitals for Super Admin, etc.)
-  const config = moduleConfig[section];
-  if (!config) {
+  // 12. Laboratory — dedicated dashboard for LAB_TECHNICIAN; order list for other roles
+  if (section === "laboratory") {
+    app.innerHTML = dashboardLayout(user, section, "Laboratory", loader("Loading laboratory workspace"));
+    bindShell();
+    try {
+      const ordersRes = await api.get("/laboratory/orders");
+      const orders = ordersRes.orders || [];
+      if (user.role === "LAB_TECHNICIAN") {
+        document.querySelector(".admin-main").innerHTML = renderLabTechnicianDashboard(orders);
+        bindLabTechnicianDashboard(orders, () => route());
+      } else {
+        // Doctors, admins, nurses: show order list using existing generic renderer
+        const config = moduleConfig["laboratory"];
+        document.querySelector(".admin-main").innerHTML = renderModule(config, orders);
+        bindModule(config, orders);
+      }
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Laboratory unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 13. Pharmacy — dedicated dispensing workspace for PHARMACIST; medicine list for others
+  if (section === "pharmacy") {
+    app.innerHTML = dashboardLayout(user, section, "Pharmacy", loader("Loading pharmacy workspace"));
+    bindShell();
+    try {
+      const [rxRes, batchRes] = await Promise.all([
+        api.get("/prescriptions").catch(() => ({ prescriptions: [] })),
+        api.get("/pharmacy/batches").catch(() => ({ batches: [] })),
+      ]);
+      const prescriptions = rxRes.prescriptions || [];
+      const batches = batchRes.batches || [];
+      if (user.role === "PHARMACIST") {
+        document.querySelector(".admin-main").innerHTML = renderPharmacistDashboard(prescriptions, batches);
+        bindPharmacistDashboard(prescriptions, batches, () => route());
+      } else {
+        const config = moduleConfig["pharmacy"];
+        const data = await api.get(config.path);
+        document.querySelector(".admin-main").innerHTML = renderModule(config, data[config.key] || []);
+        bindModule(config, data[config.key] || []);
+      }
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Pharmacy unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 14. Billing — dedicated invoice & payment workspace for ACCOUNTANT and RECEPTIONIST
+  if (section === "billing") {
+    app.innerHTML = dashboardLayout(user, section, "Billing & Payments", loader("Loading billing workspace"));
+    bindShell();
+    try {
+      const invRes = await api.get("/billing/invoices");
+      const invoices = invRes.invoices || [];
+      document.querySelector(".admin-main").innerHTML = renderBillingDashboard(invoices, user.role);
+      bindBillingDashboard(invoices, user.role, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Billing unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 15. Payments — accountant payment recording (same billing dashboard)
+  if (section === "payments") {
+    app.innerHTML = dashboardLayout(user, section, "Payments", loader("Loading payment records"));
+    bindShell();
+    try {
+      const invRes = await api.get("/billing/invoices");
+      const invoices = invRes.invoices || [];
+      document.querySelector(".admin-main").innerHTML = renderBillingDashboard(invoices, user.role);
+      bindBillingDashboard(invoices, user.role, () => route());
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Payments unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+      document.querySelector("[data-retry]")?.addEventListener("click", route);
+    }
+    return true;
+  }
+
+  // 10. Fallback generic module renderer (Users, Hospitals for Super Admin, etc.)
+  const config = moduleConfig[section];  if (!config) {
     app.innerHTML = dashboardLayout(user, section, "Unknown module", noAccess());
     bindShell();
     return true;

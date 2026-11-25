@@ -18,6 +18,7 @@ const entries = {
     ["appointments", "My Appointments"],
     ["records", "Medical Records"],
     ["prescriptions", "Prescriptions"],
+    ["laboratory", "Lab Reports"],
     ["billing", "Bills & Invoices"],
     ["profile", "My Profile"],
   ],

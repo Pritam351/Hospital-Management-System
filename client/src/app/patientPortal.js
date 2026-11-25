@@ -25,6 +25,7 @@ import { renderPatientAppointments, bindPatientAppointments } from "../modules/p
 import { renderPatientRecords } from "../modules/patientPortal/patientRecords.js";
 import { renderPatientPrescriptions } from "../modules/patientPortal/patientPrescriptions.js";
 import { renderPatientBilling } from "../modules/patientPortal/patientBilling.js";
+import { renderPatientLabReports } from "../modules/patientPortal/patientLaboratory.js";
 
 const app = document.querySelector("#app");
 
@@ -210,6 +211,31 @@ export const patientRoute = async () => {
       document.querySelector(".admin-main").innerHTML = renderPatientBilling(res.invoices || []);
     } catch (err) {
       document.querySelector(".admin-main").innerHTML = errorPanel("Billing unavailable", err.message, true);
+      document.querySelector("[data-retry]")?.addEventListener("click", patientRoute);
+    }
+    return true;
+  }
+
+  // 7. Laboratory Reports
+  if (section === "laboratory") {
+    app.innerHTML = patientLayout(user, section, "Laboratory Reports", loader("Loading your lab reports"));
+    bindShell();
+    try {
+      const ordersRes = await api.get("/laboratory/orders");
+      const orders = ordersRes.orders || [];
+      // Fetch results for each released order
+      const resultsMap = new Map();
+      await Promise.allSettled(
+        orders.map(async (o) => {
+          try {
+            const res = await api.get(`/laboratory/orders/${o._id}/results`);
+            resultsMap.set(String(o._id), res.results || []);
+          } catch { /* skip on error */ }
+        })
+      );
+      document.querySelector(".admin-main").innerHTML = renderPatientLabReports(orders, resultsMap);
+    } catch (err) {
+      document.querySelector(".admin-main").innerHTML = errorPanel("Laboratory reports unavailable", err.message, true);
       document.querySelector("[data-retry]")?.addEventListener("click", patientRoute);
     }
     return true;

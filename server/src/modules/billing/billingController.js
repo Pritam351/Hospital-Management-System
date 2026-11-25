@@ -153,11 +153,45 @@ export const getInvoice = async (req, res, next) => {
 };
 export const invoiceStatus = async (req, res, next) => {
   try {
-    const invoice = await Invoice.findOne(scope(req, { _id: req.params.id, status: "DRAFT" }));
-    if (!invoice || !["ISSUED", "CANCELLED"].includes(req.body.status)) {
+    const invoice = await Invoice.findOne(scope(req, { _id: req.params.id }));
+    if (!invoice) {
+      throw httpError(404, "Invoice not found");
+    }
+
+    const targetStatus = req.body.status;
+    if (!["ISSUED", "CANCELLED", "REFUNDED"].includes(targetStatus)) {
       throw httpError(409, "Invalid invoice status transition");
     }
-    invoice.status = req.body.status;
+
+    if (invoice.status === targetStatus) {
+      throw httpError(409, `Invoice is already in status ${targetStatus}`);
+    }
+
+    if (targetStatus === "CANCELLED") {
+      if (invoice.paidAmount > 0) {
+        throw httpError(
+          409,
+          "Paid or partially paid invoices cannot be cancelled without refund processing"
+        );
+      }
+      if (!["DRAFT", "ISSUED"].includes(invoice.status)) {
+        throw httpError(409, "Only DRAFT or unpaid ISSUED invoices can be cancelled");
+      }
+      invoice.status = "CANCELLED";
+      invoice.outstandingBalance = 0;
+    } else if (targetStatus === "REFUNDED") {
+      if (invoice.paidAmount <= 0) {
+        throw httpError(409, "Unpaid invoices cannot be refunded. Use cancellation instead.");
+      }
+      invoice.status = "REFUNDED";
+      invoice.outstandingBalance = 0;
+    } else if (targetStatus === "ISSUED") {
+      if (invoice.status !== "DRAFT") {
+        throw httpError(409, "Only DRAFT invoices can be transitioned to ISSUED");
+      }
+      invoice.status = "ISSUED";
+    }
+
     await invoice.save();
     await audit(req, "INVOICE_STATUS_CHANGED", "Invoice", invoice);
     res.json({ success: true, data: { invoice } });

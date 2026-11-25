@@ -92,6 +92,25 @@ export const openConsultationModal = async (container, encounter, appointment, o
   }
 };
 
+const renderLabOrdersTableRows = (orders = []) => {
+  if (!orders.length) {
+    return `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted);">No laboratory tests have been ordered for this encounter.</td></tr>`;
+  }
+  return orders
+    .map(
+      (o) => `
+      <tr>
+        <td><code>${esc(o.orderNumber || "—")}</code></td>
+        <td>${(o.tests || []).map((t) => esc(t.name)).join(", ") || "—"}</td>
+        <td><span style="font-weight:600;font-size:12px;color:${o.priority === "STAT" ? "#D14343" : o.priority === "URGENT" ? "#D97706" : "var(--text-secondary)"};">${esc(o.priority)}</span></td>
+        <td>${o.orderedAt ? new Date(o.orderedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
+        <td>${statusBadge(o.status)}</td>
+      </tr>
+    `
+    )
+    .join("");
+};
+
 const renderConsultationContent = (
   container,
   encounter,
@@ -462,6 +481,9 @@ const renderConsultationContent = (
                 </label>
               `).join("")}
             </div>
+            <div style="margin-top:10px;">
+              <input type="text" data-lab-notes placeholder="Clinical notes / instructions for laboratory staff (e.g. Fasting sample required, suspected thyroid dysfunction)..." style="width:100%;font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:4px;box-sizing:border-box;" />
+            </div>
           </div>
         `
           : !availableTests.length && !isSigned
@@ -480,20 +502,8 @@ const renderConsultationContent = (
               <th>Status</th>
             </tr>
           </thead>
-          <tbody>
-            ${
-              existingLabOrders.length
-                ? existingLabOrders.map((o) => `
-                  <tr>
-                    <td><code>${esc(o.orderNumber || "—")}</code></td>
-                    <td>${(o.tests || []).map((t) => esc(t.name)).join(", ") || "—"}</td>
-                    <td><span style="font-weight:600;font-size:12px;color:${o.priority === "STAT" ? "#D14343" : o.priority === "URGENT" ? "#D97706" : "var(--text-secondary)"};">${esc(o.priority)}</span></td>
-                    <td>${o.orderedAt ? new Date(o.orderedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
-                    <td>${statusBadge(o.status)}</td>
-                  </tr>
-                `).join("")
-                : `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted);">No laboratory tests have been ordered for this encounter.</td></tr>`
-            }
+          <tbody data-lab-orders-body>
+            ${renderLabOrdersTableRows(existingLabOrders)}
           </tbody>
         </table>
       </div>
@@ -816,7 +826,12 @@ const bindConsultationEvents = (
   });
 
   // 5. Create Lab Order
-  container.querySelector("[data-create-lab-order-btn]")?.addEventListener("click", async () => {
+  const createLabBtn = container.querySelector("[data-create-lab-order-btn]");
+  const labOrdersBody = container.querySelector("[data-lab-orders-body]");
+  const labNotesInput = container.querySelector("[data-lab-notes]");
+  const labTabBtn = container.querySelector('[data-tab="tab-lab"]');
+
+  createLabBtn?.addEventListener("click", async () => {
     const checkedBoxes = container.querySelectorAll("input[name='lab_test_checkbox']:checked");
     const testIds = Array.from(checkedBoxes).map((cb) => cb.value);
     if (!testIds.length) {
@@ -824,18 +839,50 @@ const bindConsultationEvents = (
       return;
     }
     const priority = container.querySelector("[data-lab-priority]")?.value || "ROUTINE";
+    const clinicalNotes = labNotesInput?.value?.trim() || "";
+
+    createLabBtn.disabled = true;
+    const originalText = createLabBtn.textContent;
+    createLabBtn.textContent = "Ordering…";
 
     try {
-      await api.post(`/laboratory/orders`, {
+      const orderRes = await api.post(`/laboratory/orders`, {
         encounterId: encounter._id,
         testIds,
         priority,
+        clinicalNotes,
       });
       showToast("Laboratory order created", "success");
-      // Uncheck
-      checkedBoxes.forEach((cb) => (cb.checked = false));
+      // Uncheck checkboxes & clear notes
+      checkedBoxes.forEach((cb) => {
+        cb.checked = false;
+      });
+      if (labNotesInput) {
+        labNotesInput.value = "";
+      }
+
+      // Dynamically update the lab orders table & badge
+      try {
+        const updatedOrdersRes = await api.get(`/laboratory/orders?encounterId=${encounter._id}`);
+        const orders = (updatedOrdersRes.orders || []).filter(
+          (o) => String(o.encounterId?._id || o.encounterId) === String(encounter._id)
+        );
+        if (labOrdersBody) {
+          labOrdersBody.innerHTML = renderLabOrdersTableRows(orders.length ? orders : [orderRes.order]);
+        }
+        if (labTabBtn) {
+          labTabBtn.textContent = `5. Lab Orders (${orders.length || 1})`;
+        }
+      } catch {
+        if (orderRes.order && labOrdersBody) {
+          labOrdersBody.innerHTML = renderLabOrdersTableRows([orderRes.order]);
+        }
+      }
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      createLabBtn.disabled = false;
+      createLabBtn.textContent = originalText;
     }
   });
 

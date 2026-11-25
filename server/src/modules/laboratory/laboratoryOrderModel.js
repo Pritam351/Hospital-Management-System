@@ -45,8 +45,10 @@ const schema = new mongoose.Schema(
       ],
       default: "ORDERED",
     },
+    clinicalNotes: { type: String, trim: true, default: "" },
     orderedAt: { type: Date, default: Date.now },
     cancellationReason: { type: String, default: "" },
+    billingInvoiceId: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", default: null },
   },
   { timestamps: true }
 );

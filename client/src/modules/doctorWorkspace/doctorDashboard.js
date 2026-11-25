@@ -183,7 +183,7 @@ export const renderDoctorAppointmentsTable = (appointments = []) => {
                           ? `<button type="button" class="admin-action-btn" style="background:#D97706;color:#fff;border-color:#D97706;" data-action="resume-consult" data-id="${appt._id}" title="Resume active consultation">Resume</button>`
                           : appt.status === "COMPLETED"
                           ? `<button type="button" class="admin-action-btn" data-action="view-summary" data-id="${appt._id}" title="Review completed consultation and prescription">View Record</button>`
-                          : ""
+                          : `<span class="status-badge neutral" style="font-size:11px;" title="Patient must be checked in at reception before consultation can begin">Awaiting Check-in</span>`
                       }
                       <button type="button" class="admin-action-btn" data-action="view-history" data-patient-id="${patient._id || ""}" title="View patient medical history and prior encounters">EMR History</button>
                     </div>

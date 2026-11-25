@@ -3,6 +3,8 @@ import Batch from "./medicineBatchModel.js";
 import Movement from "./stockMovementModel.js";
 import Dispensation from "./dispensationModel.js";
 import Prescription from "../prescriptions/prescriptionModel.js";
+import Invoice from "../billing/invoiceModel.js";
+import BillingService from "../billing/serviceModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
@@ -242,6 +244,71 @@ export const dispense = async (req, res, next) => {
     prescription.status = "DISPENSED";
     await prescription.save();
     await audit(req, "PRESCRIPTION_DISPENSED", "Dispensation", disp);
+
+    // ── Generate billing invoice for the dispensation ──────────────────────────
+    try {
+      const dispensedItems = await Promise.all(
+        items.map(async (item) => {
+          const medicine = await Medicine.findById(item.medicineId);
+          const medName = medicine?.name || "Medicine";
+          const serviceCode = `PHARM-${String(item.medicineId).slice(-6).toUpperCase()}`;
+          const service = await BillingService.findOneAndUpdate(
+            { hospitalId: prescription.hospitalId, code: serviceCode },
+            {
+              $setOnInsert: {
+                hospitalId: prescription.hospitalId,
+                code: serviceCode,
+                name: medName,
+                category: "PHARMACY",
+                description: `${medName} (dispensed)`,
+                price: item.unitPrice,
+                isActive: true,
+              },
+            },
+            { upsert: true, new: true }
+          );
+          return {
+            description: medName,
+            serviceId: service._id,
+            sourceType: "DISPENSATION",
+            sourceId: disp._id,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            discount: 0,
+            taxRate: 0,
+            lineTotal: item.quantity * item.unitPrice,
+          };
+        })
+      );
+
+      const alreadyBilled = await Invoice.exists({
+        hospitalId: prescription.hospitalId,
+        "items.sourceType": "DISPENSATION",
+        "items.sourceId": disp._id,
+        status: { $ne: "CANCELLED" },
+      });
+
+      if (!alreadyBilled) {
+        const invTotal = dispensedItems.reduce((s, i) => s + i.lineTotal, 0);
+        await Invoice.create({
+          hospitalId: prescription.hospitalId,
+          patientId: prescription.patientId,
+          encounterId: prescription.encounterId || null,
+          items: dispensedItems,
+          subtotal: invTotal,
+          discountTotal: 0,
+          taxTotal: 0,
+          total: invTotal,
+          outstandingBalance: invTotal,
+          status: "ISSUED",
+          invoiceNumber: `INV-PHARM-${Date.now()}-${String(disp._id).slice(-4).toUpperCase()}`,
+        });
+      }
+    } catch (invErr) {
+      // Log but do not fail the dispensation if invoice generation fails
+      console.error("Pharmacy invoice generation failed:", invErr.message);
+    }
+
     res.status(201).json({ success: true, data: { dispensation: disp } });
   } catch (e) {
     next(e);
