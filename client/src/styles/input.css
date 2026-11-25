@@ -610,8 +610,27 @@ label {
 .schedule-exception-row { display: grid; grid-template-columns: 1.5fr 1.5fr 1fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 8px; background: var(--surface-2); padding: 8px 10px; border-radius: 6px; }
 
 /* MEDCORE Phase 3 Clinical & Prescription Styles */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(17, 34, 45, 0.5); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(17, 34, 45, 0.5); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 16px; overscroll-behavior: contain; }
 .modal-card { background: #fff; border-radius: 8px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); border: 1px solid var(--border); }
+body.modal-open { overflow: hidden; }
+.lab-modal-card { width: min(94vw, 1080px); max-width: 95vw; max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.lab-modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--secondary-surface, #F0F4F6); flex-shrink: 0; }
+.lab-modal-body { padding: 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.lab-modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); background: #fff; display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-shrink: 0; }
+.lab-modal-table-wrap { border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch; margin-bottom: 16px; max-width: 100%; }
+.lab-modal-table-wrap .data-table { margin: 0; width: 100%; min-width: 720px; }
+.lab-modal-table-wrap .data-table th, .lab-modal-table-wrap .data-table td { white-space: nowrap; vertical-align: middle; }
+.lab-modal-table-wrap .data-table td.lab-col-wrap { white-space: normal; min-width: 150px; }
+.lab-entry-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; align-items: end; }
+@media (max-width: 900px) {
+  .lab-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .modal-backdrop { padding: 8px; }
+  .lab-modal-card { width: 100%; max-width: 100%; max-height: 96vh; }
+  .lab-modal-header, .lab-modal-body, .lab-modal-footer { padding: 12px 14px; }
+  .lab-entry-grid { grid-template-columns: 1fr; }
+}
 .tab-group .tab-btn.active { color: var(--primary); font-weight: 600; }
 
 /* MEDCORE Phase 4 Patient Portal Profile Styles */

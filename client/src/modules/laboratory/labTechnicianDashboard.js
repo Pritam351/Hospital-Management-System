@@ -377,17 +377,19 @@ const openResultEntryModal = async (container, order, onRefresh) => {
 
   const resultMap = new Map(existingResults.map((r) => [String(r.testId), r]));
 
+  document.body.classList.add("modal-open");
+
   container.innerHTML = `
     <div class="modal-backdrop" data-modal-backdrop>
-      <div class="modal-card" style="max-width:760px;width:95vw;max-height:92vh;overflow-y:auto;">
-        <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--secondary-surface,#F0F4F6);">
+      <div class="modal-card lab-modal-card">
+        <div class="lab-modal-header">
           <div>
             <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--primary);text-transform:uppercase;">Result Entry</span>
             <h3 style="margin:2px 0 0;font-size:16px;">${esc(order.orderNumber)}</h3>
           </div>
           <button type="button" class="admin-button secondary" data-modal-close style="padding:4px 10px;font-size:13px;">✕ Close</button>
         </div>
-        <div style="padding:20px;">
+        <div class="lab-modal-body">
           <p style="margin:0 0 16px;color:var(--muted);font-size:13px;">Patient: <strong>${esc(pName)}</strong> &nbsp;|&nbsp; MRN: <code>${esc(patient.mrn || "—")}</code></p>
 
           <div style="display:flex;flex-direction:column;gap:16px;" data-result-entries>
@@ -396,7 +398,7 @@ const openResultEntryModal = async (container, order, onRefresh) => {
               const isVerified = existing?.status === "VERIFIED" || existing?.status === "RELEASED";
               return `
                 <div style="border:1px solid var(--border);border-radius:8px;padding:14px;" data-test-entry="${t.testId || t._id}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                     <div>
                       <strong style="font-size:14px;">${esc(t.name)}</strong>
                       <small style="color:var(--muted);margin-left:8px;">${esc(t.code || "")}</small>
@@ -411,7 +413,7 @@ const openResultEntryModal = async (container, order, onRefresh) => {
                       ${existing.abnormalFlag ? `&nbsp;| Flag: <strong>${esc(existing.abnormalFlag)}</strong>` : ""}
                     </div>
                   ` : `
-                    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;align-items:end;">
+                    <div class="lab-entry-grid">
                       <label class="admin-field" style="margin:0;">
                         <span>Result Value *</span>
                         <input type="text" name="value" data-result-value required value="${esc(existing?.value || "")}" placeholder="e.g. 5.2 or Negative" />
@@ -448,16 +450,19 @@ const openResultEntryModal = async (container, order, onRefresh) => {
               `;
             }).join("")}
           </div>
-
-          <div style="display:flex;justify-content:flex-end;margin-top:20px;">
-            <button type="button" class="admin-button secondary" data-modal-close>Done</button>
-          </div>
+        </div>
+        <div class="lab-modal-footer">
+          <button type="button" class="admin-button secondary" data-modal-close>Done</button>
         </div>
       </div>
     </div>
   `;
 
-  const close = () => { container.innerHTML = ""; onRefresh(); };
+  const close = () => {
+    document.body.classList.remove("modal-open");
+    container.innerHTML = "";
+    onRefresh();
+  };
   container.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
   container.querySelector("[data-modal-backdrop]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) close(); });
 
@@ -518,21 +523,23 @@ const openVerifyModal = async (container, order, onRefresh) => {
   const patient = order.patientId || {};
   const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
 
+  document.body.classList.add("modal-open");
+
   container.innerHTML = `
     <div class="modal-backdrop" data-modal-backdrop>
-      <div class="modal-card" style="max-width:680px;width:95vw;max-height:92vh;overflow-y:auto;">
-        <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--secondary-surface,#F0F4F6);">
+      <div class="modal-card lab-modal-card">
+        <div class="lab-modal-header">
           <div>
-            <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--primary);text-transform:uppercase;">Verify & Release Results</span>
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--primary);text-transform:uppercase;">Verify &amp; Release Results</span>
             <h3 style="margin:2px 0 0;font-size:16px;">${esc(order.orderNumber)}</h3>
           </div>
           <button type="button" class="admin-button secondary" data-modal-close style="padding:4px 10px;font-size:13px;">✕ Close</button>
         </div>
-        <div style="padding:20px;">
+        <div class="lab-modal-body">
           <p style="margin:0 0 16px;color:var(--muted);font-size:13px;">Patient: <strong>${esc(pName)}</strong> &nbsp;|&nbsp; MRN: <code>${esc(patient.mrn || "—")}</code></p>
 
-          <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px;">
-            <table class="data-table" style="margin:0;">
+          <div class="lab-modal-table-wrap">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>Test</th>
@@ -541,7 +548,7 @@ const openVerifyModal = async (container, order, onRefresh) => {
                   <th>Reference Range</th>
                   <th>Flag</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th style="text-align:right;">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -551,16 +558,16 @@ const openVerifyModal = async (container, order, onRefresh) => {
                   const canRelease = r.status === "VERIFIED";
                   return `
                     <tr>
-                      <td><strong>${esc(testName)}</strong></td>
+                      <td class="lab-col-wrap"><strong>${esc(testName)}</strong></td>
                       <td><strong>${esc(r.value)}</strong></td>
                       <td>${esc(r.units || "—")}</td>
-                      <td><small>${esc(r.referenceRange || "—")}</small></td>
+                      <td class="lab-col-wrap"><small>${esc(r.referenceRange || "—")}</small></td>
                       <td>${r.abnormalFlag ? `<span style="color:${r.abnormalFlag === "CRITICAL" ? "#D14343" : r.abnormalFlag === "HIGH" ? "#D97706" : "#2878B5"};font-weight:700;">${esc(r.abnormalFlag)}</span>` : '<span style="color:var(--success);">Normal</span>'}</td>
                       <td>${statusBadge(r.status)}</td>
-                      <td>
+                      <td style="text-align:right;">
                         ${canVerify ? `<button type="button" class="admin-action-btn" data-verify-result="${r._id}" style="background:#2878B5;color:#fff;border-color:#2878B5;font-size:12px;">Verify</button>` : ""}
                         ${canRelease ? `<button type="button" class="admin-action-btn" data-release-result="${r._id}" style="background:#25835A;color:#fff;border-color:#25835A;font-size:12px;">Release</button>` : ""}
-                        ${r.status === "RELEASED" ? '<span style="color:#25835A;font-size:12px;">✓ Released</span>' : ""}
+                        ${r.status === "RELEASED" ? '<span style="color:#25835A;font-size:12px;font-weight:600;">✓ Released</span>' : ""}
                       </td>
                     </tr>
                   `;
@@ -569,20 +576,23 @@ const openVerifyModal = async (container, order, onRefresh) => {
             </table>
           </div>
 
-          <p style="font-size:12px;color:var(--muted);">
+          <p style="font-size:12px;color:var(--muted);margin:0;">
             Verify confirms the result is accurate. Release makes the result visible to the patient and doctor.
             Verified results cannot be overwritten — use the amendment workflow for corrections.
           </p>
-
-          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
-            <button type="button" class="admin-button secondary" data-modal-close>Close</button>
-          </div>
+        </div>
+        <div class="lab-modal-footer">
+          <button type="button" class="admin-button secondary" data-modal-close>Close</button>
         </div>
       </div>
     </div>
   `;
 
-  const close = () => { container.innerHTML = ""; onRefresh(); };
+  const close = () => {
+    document.body.classList.remove("modal-open");
+    container.innerHTML = "";
+    onRefresh();
+  };
   container.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
   container.querySelector("[data-modal-backdrop]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) close(); });
 
@@ -634,24 +644,26 @@ const openViewResultsModal = async (container, order) => {
   const patient = order.patientId || {};
   const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
 
+  document.body.classList.add("modal-open");
+
   container.innerHTML = `
     <div class="modal-backdrop" data-modal-backdrop>
-      <div class="modal-card" style="max-width:720px;width:95vw;max-height:92vh;overflow-y:auto;">
-        <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--secondary-surface,#F0F4F6);">
+      <div class="modal-card lab-modal-card">
+        <div class="lab-modal-header">
           <div>
             <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--primary);text-transform:uppercase;">Laboratory Report</span>
             <h3 style="margin:2px 0 0;font-size:16px;">${esc(order.orderNumber)}</h3>
           </div>
           <button type="button" class="admin-button secondary" data-modal-close style="padding:4px 10px;font-size:13px;">✕ Close</button>
         </div>
-        <div style="padding:20px;">
+        <div class="lab-modal-body">
           <div style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:13px;">
             <div><strong>Patient:</strong> ${esc(pName)} &nbsp;|&nbsp; <strong>MRN:</strong> <code>${esc(patient.mrn || "—")}</code></div>
             <div><strong>Order:</strong> <code>${esc(order.orderNumber)}</code> &nbsp;|&nbsp; <strong>Priority:</strong> <span style="color:${PRIORITY_COLOR[order.priority]};">${esc(order.priority)}</span></div>
             <div><strong>Ordered:</strong> ${fmt(order.orderedAt || order.createdAt)}</div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;">
-            <table class="data-table" style="margin:0;">
+          <div class="lab-modal-table-wrap">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>Test</th>
@@ -669,10 +681,10 @@ const openViewResultsModal = async (container, order) => {
                   const testName = (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
                   return `
                     <tr>
-                      <td><strong>${esc(testName)}</strong></td>
+                      <td class="lab-col-wrap"><strong>${esc(testName)}</strong></td>
                       <td><strong>${esc(r.value)}</strong></td>
                       <td>${esc(r.units || "—")}</td>
-                      <td><small>${esc(r.referenceRange || "—")}</small></td>
+                      <td class="lab-col-wrap"><small>${esc(r.referenceRange || "—")}</small></td>
                       <td>${r.abnormalFlag ? `<span style="font-weight:700;color:${r.abnormalFlag === "CRITICAL" ? "#D14343" : r.abnormalFlag === "HIGH" ? "#D97706" : "#2878B5"};">${esc(r.abnormalFlag)}</span>` : '<span style="color:var(--success);">Normal</span>'}</td>
                       <td><small>${esc(r.enteredBy?.name || "—")}</small></td>
                       <td><small>${esc(r.verifiedBy?.name || "—")}</small></td>
@@ -683,15 +695,18 @@ const openViewResultsModal = async (container, order) => {
               </tbody>
             </table>
           </div>
-          <div style="display:flex;justify-content:flex-end;margin-top:14px;">
-            <button type="button" class="admin-button secondary" data-modal-close>Close</button>
-          </div>
+        </div>
+        <div class="lab-modal-footer">
+          <button type="button" class="admin-button secondary" data-modal-close>Close</button>
         </div>
       </div>
     </div>
   `;
 
-  const close = () => { container.innerHTML = ""; };
+  const close = () => {
+    document.body.classList.remove("modal-open");
+    container.innerHTML = "";
+  };
   container.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
   container.querySelector("[data-modal-backdrop]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) close(); });
 };
