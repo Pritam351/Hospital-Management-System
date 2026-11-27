@@ -10,80 +10,141 @@ import {
   detail,
   booking,
   contact,
-  login } from "./pages/public/pages.js";
+  login,
+} from "./pages/public/pages.js";
 import { publicApi } from "./core/api/publicApi.js";
 import { empty, unavailable } from "./components/public/States.js";
 import { route as portalRoute } from "./app/portal.js";
 import { patientRoute, renderActivationPage } from "./app/patientPortal.js";
 
 const app = document.querySelector("#app");
+let currentRenderId = 0;
+
 const pageFor = (path) => {
-  if (path === "/") return home(); if (path === "/about") return about(); if (path === "/hospitals") return hospitals(); if (path === "/departments") return departments(); if (path === "/doctors") return doctors(); if (path === "/book-appointment") return booking(); if (path === "/contact") return contact(); if (path === "/login") return login();
-  const hospital = path.match(/^\/hospitals\/([^/]+)$/); if (hospital) return detail("hospital", hospital[1]); const doctor = path.match(/^\/doctors\/([^/]+)$/); if (doctor) return detail("doctor", doctor[1]);
+  if (path === "/") return home();
+  if (path === "/about") return about();
+  if (path === "/hospitals") return hospitals();
+  if (path === "/departments") return departments();
+  if (path === "/doctors") return doctors();
+  if (path === "/book-appointment") return booking();
+  if (path === "/contact") return contact();
+  if (path === "/login") return login();
+  const hospital = path.match(/^\/hospitals\/([^/]+)$/);
+  if (hospital) return detail("hospital", hospital[1]);
+  const doctor = path.match(/^\/doctors\/([^/]+)$/);
+  if (doctor) return detail("doctor", doctor[1]);
   return `<section class="section state"><h1>Page not found</h1><p>The page you requested is unavailable.</p><a class="button button-primary" href="/" data-link>Return home</a></section>`;
 };
+
 const text = (value) => String(value || "").replace(/[&<>]/g, "");
-const setupDirectory = async (kind) => {
+const text2 = (value) =>
+  String(value || "").replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
+  );
+
+const setupDirectory = async (kind, renderId) => {
   const target = document.querySelector("#directory-results");
   const search = document.querySelector("#directory-search");
   if (!target || !search) return;
-  const renderItems = (items) => {
-    target.innerHTML = items.length ? `<div class="directory-grid">${items.map((item) => `<article class="directory-card"><h2>${text(item.name || item.userId?.name || "Profile")}</h2><p>${text(item.specialisation || item.description || item.address?.city || "Public information is available on request.")}</p></article>`).join("")}</div>` : empty("No matching results", "Try a different search.");
+
+  const renderItems = (items, isFiltered = false) => {
+    if (items.length) {
+      target.innerHTML = `<div class="directory-grid">${items
+        .map(
+          (item) =>
+            `<article class="directory-card"><h2>${text(item.name || item.userId?.name || "Profile")}</h2><p>${text(item.specialisation || item.description || item.address?.city || "Public information is available on request.")}</p></article>`
+        )
+        .join("")}</div>`;
+    } else if (isFiltered) {
+      target.innerHTML = empty("No matching results", "Try a different search.");
+    } else {
+      target.innerHTML = empty(
+        `No ${kind} published yet`,
+        `Approved ${kind} will appear here once published.`
+      );
+    }
   };
+
   try {
     const data = await publicApi[kind]();
-    const items = data[kind] || data.items || [];
-    renderItems(items);
-    search.addEventListener("input", () => renderItems(items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.value.toLowerCase()))));
-  } catch (error) { target.innerHTML = unavailable(error.message || "Public information could not be loaded."); }
-  finally { if (target.querySelector(".spinner")) target.innerHTML = unavailable("Public information could not be loaded."); }
+    if (renderId !== currentRenderId) return;
+    const items = data?.[kind] || data?.items || [];
+    renderItems(items, false);
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLowerCase();
+      if (!query) {
+        renderItems(items, false);
+        return;
+      }
+      renderItems(
+        items.filter((item) => JSON.stringify(item).toLowerCase().includes(query)),
+        true
+      );
+    });
+  } catch (error) {
+    if (renderId !== currentRenderId) return;
+    target.innerHTML = unavailable(error.message || "Public information could not be loaded.");
+  } finally {
+    if (renderId === currentRenderId && target.querySelector(".spinner")) {
+      target.innerHTML = unavailable("Public information could not be loaded.");
+    }
+  }
 };
-const setupDetail = async (kind, id) => {
-  const target = document.querySelector("#detail"); if (!target) return;
-  try { const data = await publicApi[kind](id); const item = data[kind] || data; target.innerHTML = `<article class="detail-panel"><h2>${text(item.name || item.userId?.name || "Profile")}</h2><p>${text(item.description || item.specialisation || "Public details are provided by the participating hospital.")}</p><dl><dt>Contact</dt><dd>${text(item.phone || item.email || "Contact details are not published.")}</dd></dl><a class="button button-primary" href="/book-appointment" data-link>Book appointment</a></article>`; } catch (error) { target.innerHTML = unavailable(error.message || "This profile is unavailable."); }
-  finally { if (target.querySelector(".spinner")) target.innerHTML = unavailable("This profile could not be loaded."); }
-};
-const text2 = (value) => String(value || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-const initHomeStats = async () => {
+const setupDetail = async (kind, id, renderId) => {
+  const target = document.querySelector("#detail");
+  if (!target) return;
   try {
-    const [hData, deptData, docData] = await Promise.allSettled([
-      publicApi.hospitals(),
-      publicApi.departments(),
-      publicApi.doctors(),
-    ]);
-    const hEl = document.querySelector("#hp-stat-hospitals");
-    const deptEl = document.querySelector("#hp-stat-departments");
-    const docEl = document.querySelector("#hp-stat-doctors");
-    if (hEl && hData.status === "fulfilled") {
-      const count = (hData.value?.hospitals || hData.value?.items || []).length;
-      hEl.textContent = count || "—";
-      hEl.classList.remove("hp-stat-loading");
+    const data = await publicApi[kind](id);
+    if (renderId !== currentRenderId) return;
+    const item = data?.[kind] || data;
+    target.innerHTML = `<article class="detail-panel"><h2>${text(item.name || item.userId?.name || "Profile")}</h2><p>${text(item.description || item.specialisation || "Public details are provided by the participating hospital.")}</p><dl><dt>Contact</dt><dd>${text(item.phone || item.email || "Contact details are not published.")}</dd></dl><a class="button button-primary" href="/book-appointment" data-link>Book appointment</a></article>`;
+  } catch (error) {
+    if (renderId !== currentRenderId) return;
+    target.innerHTML = unavailable(error.message || "This profile is unavailable.");
+  } finally {
+    if (renderId === currentRenderId && target.querySelector(".spinner")) {
+      target.innerHTML = unavailable("This profile could not be loaded.");
     }
-    if (deptEl && deptData.status === "fulfilled") {
-      const count = (deptData.value?.departments || deptData.value?.items || []).length;
-      deptEl.textContent = count || "—";
-      deptEl.classList.remove("hp-stat-loading");
-    }
-    if (docEl && docData.status === "fulfilled") {
-      const count = (docData.value?.doctors || docData.value?.items || []).length;
-      docEl.textContent = count || "—";
-      docEl.classList.remove("hp-stat-loading");
-    }
-  } catch (_) {}
+  }
 };
 
-const initHomeHospitals = async () => {
+const renderHomeStats = (hData, deptData, docData) => {
+  const hEl = document.querySelector("#hp-stat-hospitals");
+  const deptEl = document.querySelector("#hp-stat-departments");
+  const docEl = document.querySelector("#hp-stat-doctors");
+  if (hEl && hData.status === "fulfilled") {
+    const count = (hData.value?.hospitals || hData.value?.items || []).length;
+    hEl.textContent = count || "—";
+    hEl.classList.remove("hp-stat-loading");
+  }
+  if (deptEl && deptData.status === "fulfilled") {
+    const count = (deptData.value?.departments || deptData.value?.items || []).length;
+    deptEl.textContent = count || "—";
+    deptEl.classList.remove("hp-stat-loading");
+  }
+  if (docEl && docData.status === "fulfilled") {
+    const count = (docData.value?.doctors || docData.value?.items || []).length;
+    docEl.textContent = count || "—";
+    docEl.classList.remove("hp-stat-loading");
+  }
+};
+
+const renderHomeHospitals = (hData) => {
   const grid = document.querySelector("#hp-hospitals-grid");
   if (!grid) return;
-  try {
-    const data = await publicApi.hospitals();
-    const items = (data?.hospitals || data?.items || []).slice(0, 6);
-    if (!items.length) {
-      grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No approved hospitals found.</div>`;
-      return;
-    }
-    grid.innerHTML = items.map((h) => {
+  if (hData.status !== "fulfilled") {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">${text2(hData.reason?.message || "Hospital information could not be loaded.")}</div>`;
+    return;
+  }
+  const items = (hData.value?.hospitals || hData.value?.items || []).slice(0, 6);
+  if (!items.length) {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No approved hospitals found.</div>`;
+    return;
+  }
+  grid.innerHTML = items
+    .map((h) => {
       const name = text2(h.name || "Hospital");
       const city = text2(h.address?.city || h.city || "");
       const state = text2(h.address?.state || h.state || "");
@@ -106,27 +167,33 @@ const initHomeHospitals = async () => {
           ${id ? `<a class="hp-hcard-btn" href="/hospitals/${id}" data-link>View Hospital</a>` : `<a class="hp-hcard-btn" href="/hospitals" data-link>View Directory</a>`}
         </div>
       </div>`;
-    }).join("");
-  } catch (err) {
-    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">Hospital information could not be loaded.</div>`;
-  }
+    })
+    .join("");
 };
 
-const initHomeDoctors = async () => {
+const renderHomeDoctors = (docData) => {
   const grid = document.querySelector("#hp-doctors-grid");
   if (!grid) return;
-  try {
-    const data = await publicApi.doctors();
-    const items = (data?.doctors || data?.items || []).slice(0, 6);
-    if (!items.length) {
-      grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No published doctors found.</div>`;
-      return;
-    }
-    grid.innerHTML = items.map((d) => {
+  if (docData.status !== "fulfilled") {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">${text2(docData.reason?.message || "Doctor information could not be loaded.")}</div>`;
+    return;
+  }
+  const items = (docData.value?.doctors || docData.value?.items || []).slice(0, 6);
+  if (!items.length) {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No published doctors found.</div>`;
+    return;
+  }
+  grid.innerHTML = items
+    .map((d) => {
       const name = text2(d.userId?.name || d.name || "Doctor");
       const spec = text2(d.specialisation || d.specialty || "General Practitioner");
       const id = d._id || d.id || "";
-      const initials = name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase();
+      const initials = name
+        .split(" ")
+        .slice(0, 2)
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase();
       return `<div class="hp-doctor-card">
         <div class="hp-dcard-avatar" aria-hidden="true">${initials}</div>
         <div class="hp-dcard-body">
@@ -136,29 +203,43 @@ const initHomeDoctors = async () => {
             ${spec}
           </p>
         </div>
-        ${id ? `<a class="hp-dcard-link" href="/doctors/${id}" data-link>View Profile
+        ${
+          id
+            ? `<a class="hp-dcard-link" href="/doctors/${id}" data-link>View Profile
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-        </a>` : ""}
+        </a>`
+            : ""
+        }
       </div>`;
-    }).join("");
-  } catch (err) {
-    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">Doctor information could not be loaded.</div>`;
-  }
+    })
+    .join("");
 };
 
-const initializePage = (path) => {
-  if (path === "/hospitals") setupDirectory("hospitals");
-  if (path === "/departments") setupDirectory("departments");
-  if (path === "/doctors") setupDirectory("doctors");
-  if (path === "/") {
-    initHomeStats();
-    initHomeHospitals();
-    initHomeDoctors();
-  }
-  const hospital = path.match(/^\/hospitals\/([^/]+)$/); if (hospital) setupDetail("hospital", hospital[1]);
-  const doctor = path.match(/^\/doctors\/([^/]+)$/); if (doctor) setupDetail("doctor", doctor[1]);
+const initHome = async (renderId) => {
+  const [hData, deptData, docData] = await Promise.allSettled([
+    publicApi.hospitals(),
+    publicApi.departments(),
+    publicApi.doctors(),
+  ]);
+  if (renderId !== currentRenderId) return;
+  renderHomeStats(hData, deptData, docData);
+  renderHomeHospitals(hData);
+  renderHomeDoctors(docData);
 };
+
+const initializePage = (path, renderId) => {
+  if (path === "/hospitals") setupDirectory("hospitals", renderId);
+  if (path === "/departments") setupDirectory("departments", renderId);
+  if (path === "/doctors") setupDirectory("doctors", renderId);
+  if (path === "/") initHome(renderId);
+  const hospital = path.match(/^\/hospitals\/([^/]+)$/);
+  if (hospital) setupDetail("hospital", hospital[1], renderId);
+  const doctor = path.match(/^\/doctors\/([^/]+)$/);
+  if (doctor) setupDetail("doctor", doctor[1], renderId);
+};
+
 const render = () => {
+  const renderId = ++currentRenderId;
   const path = location.pathname;
 
   // Patient portal routes — /patient/* and activation page.
@@ -168,7 +249,8 @@ const render = () => {
     } else {
       patientRoute().catch((error) => {
         console.error("[MEDCORE] Patient portal error:", error?.message || error);
-        app.innerHTML = '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
+        app.innerHTML =
+          '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
       });
     }
     return;
@@ -178,26 +260,40 @@ const render = () => {
   if (path === "/login" || path.startsWith("/app")) {
     portalRoute().catch((error) => {
       console.error("[MEDCORE] Portal route error:", error?.message || error);
-      app.innerHTML = '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
+      app.innerHTML =
+        '<main class="auth-page"><section class="auth-panel"><h1>Portal unavailable</h1><p>Please refresh the page or try again shortly.</p></section></main>';
     });
     return;
   }
+
   app.innerHTML = `${header(path)}<main>${pageFor(path)}</main>${footer()}`;
-  document.querySelectorAll("[data-link]").forEach((link) => link.addEventListener("click", (event) => { const href = link.getAttribute("href"); if (!href?.startsWith("/")) return; event.preventDefault(); history.pushState({}, "", href); render(); }));
-  // Event delegation for dynamically injected data-link elements (homepage hospital/doctor cards)
-  const delegateHandler = (event) => {
-    const link = event.target.closest("[data-link]");
-    if (!link) return;
-    const href = link.getAttribute("href");
-    if (!href?.startsWith("/")) return;
-    event.preventDefault();
-    history.pushState({}, "", href);
-    render();
-  };
-  app.removeEventListener("click", app._delegateHandler);
-  app._delegateHandler = delegateHandler;
-  app.addEventListener("click", delegateHandler);
-  document.querySelector(".menu-toggle")?.addEventListener("click", () => document.querySelector(".site-nav").classList.toggle("open"));
-  initializePage(path);
+  document.querySelector(".menu-toggle")?.addEventListener("click", () => {
+    const nav = document.querySelector(".site-nav");
+    const toggle = document.querySelector(".menu-toggle");
+    const open = nav?.classList.toggle("open");
+    toggle?.setAttribute("aria-expanded", String(Boolean(open)));
+  });
+  initializePage(path, renderId);
 };
-window.addEventListener("popstate", render); render();
+
+app.addEventListener("click", (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    return;
+  }
+  const link = event.target.closest("[data-link]");
+  if (!link) return;
+  const href = link.getAttribute("href");
+  if (!href?.startsWith("/")) return;
+  event.preventDefault();
+  document.querySelector(".site-nav")?.classList.remove("open");
+  if (href === location.pathname) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  history.pushState({}, "", href);
+  window.scrollTo(0, 0);
+  render();
+});
+
+window.addEventListener("popstate", render);
+render();
