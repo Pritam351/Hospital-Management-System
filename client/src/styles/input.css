@@ -681,3 +681,53 @@ body.modal-open { overflow: hidden; }
   }
 }
 
+/* Super Admin Command Center Styles */
+.sa-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.sa-kpi-sub { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.sa-notice-banner { background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--warning); border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px; color: var(--text); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sa-filter-bar, .sa-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sa-toolbar { margin-bottom: 14px; }
+.sa-filter-bar select, .sa-filter-bar input, .sa-toolbar select, .sa-toolbar input { height: 38px; border: 1px solid var(--strong-border); border-radius: 6px; padding: 0 10px; background: #fff; color: var(--text); font-size: 13px; }
+.sa-search-input { flex: 1; min-width: 220px; }
+.sa-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sa-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.sa-panel-head h3 { margin: 0 0 2px; font-size: 15px; }
+.sa-panel-sub { font-size: 12px; color: var(--muted); }
+.sa-chart-empty { min-height: 140px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.sa-chart-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.sa-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sa-chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.sa-vchart { display: flex; align-items: flex-end; gap: 10px; height: 180px; padding-top: 20px; border-bottom: 1px solid var(--border); }
+.sa-vchart-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.sa-vchart-val { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sa-vchart-bars { width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.sa-vchart-bar { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; transition: height .2s ease; }
+.sa-vchart-label { font-size: 11px; color: var(--muted); padding-bottom: 4px; white-space: nowrap; }
+.sa-hchart { display: grid; gap: 10px; }
+.sa-hchart-row { display: grid; gap: 4px; }
+.sa-hchart-meta { display: flex; justify-content: space-between; font-size: 12px; gap: 8px; }
+.sa-hchart-meta small { color: var(--muted); }
+.sa-hchart-num { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sa-hchart-track { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.sa-hchart-fill { height: 100%; border-radius: 999px; }
+.sa-btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.sa-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.sa-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.sa-tab { border: 1px solid var(--border); background: #fff; color: var(--muted); border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sa-tab:hover { color: var(--primary); border-color: var(--primary); }
+.sa-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.sa-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sa-dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 12px 0 0; font-size: 13px; }
+.sa-dl dt { color: var(--muted); font-weight: 600; }
+.sa-dl dd { margin: 0; }
+.sa-role-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.sa-role-pill { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 8px 12px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); cursor: pointer; }
+.sa-role-pill strong { background: var(--surface-2); color: var(--primary); padding: 2px 7px; border-radius: 999px; font-size: 11px; }
+.sa-role-pill.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+.sa-user-group { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
+.sa-user-group-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 13px; }
+.sa-user-group-head code { margin-left: 6px; font-size: 11px; color: var(--muted); }
+@media (max-width: 960px) {
+  .sa-charts-grid, .sa-detail-grid { grid-template-columns: 1fr; }
+}
+

@@ -11,4 +11,5 @@ export const endpoints = {
   laboratory: "/laboratory",
   pharmacy: "/pharmacy",
   billing: "/billing",
+  analytics: "/analytics",
 };

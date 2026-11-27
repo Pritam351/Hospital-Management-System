@@ -5,8 +5,10 @@ import {
   createHospital,
   listHospitals,
   getHospital,
+  getHospitalOverview,
   updateHospital,
   changeHospitalStatus,
+  createHospitalAdmin,
   assignHospitalAdmin,
 } from "./hospitalController.js";
 import {
@@ -31,6 +33,12 @@ router
     validateHospitalUpdate,
     updateHospital
   );
+router.get(
+  "/:id/overview",
+  authorize("SUPER_ADMIN", "HOSPITAL_ADMIN"),
+  validateObjectId,
+  getHospitalOverview
+);
 router.patch(
   "/:id/status",
   authorize("SUPER_ADMIN"),
@@ -38,5 +46,8 @@ router.patch(
   validateHospitalStatus,
   changeHospitalStatus
 );
-router.patch("/:id/admin", authorize("SUPER_ADMIN"), validateObjectId, assignHospitalAdmin);
+router
+  .route("/:id/admin")
+  .post(authorize("SUPER_ADMIN"), validateObjectId, createHospitalAdmin)
+  .patch(authorize("SUPER_ADMIN"), validateObjectId, assignHospitalAdmin);
 export default router;

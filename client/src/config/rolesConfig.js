@@ -1,6 +1,9 @@
 const entries = {
   SUPER_ADMIN: [
-    ["overview", "Platform overview"], ["hospitals", "Hospitals"], ["users", "Users"],
+    ["overview", "Platform overview"],
+    ["hospitals", "Hospitals"],
+    ["users", "Users"],
+    ["financials", "Financials"],
   ],
   HOSPITAL_ADMIN: [
     ["overview", "Hospital overview"], ["hospital", "Hospital profile"], ["departments", "Departments"], ["doctors", "Doctors"], ["staff", "Staff"],

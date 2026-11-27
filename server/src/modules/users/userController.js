@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "./userModel.js";
 import Patient from "../patients/patientModel.js";
 import { createUserAccount } from "../auth/authService.js";
@@ -7,6 +8,8 @@ import { writeAuditLog } from "../../utils/audit.js";
 
 const visible = "name email phone role hospitalId isActive isEmailVerified createdAt updatedAt";
 const scoped = (req, filter = {}) => buildTenantFilter(req.user, filter);
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const ensureManageable = async (req, id) => {
   const user = await User.findOne(scoped(req, { _id: id }));
   if (!user) {
@@ -25,32 +28,63 @@ export const listUsers = async (req, res, next) => {
   try {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
-    const filter = scoped(req, {});
+    const baseFilter = scoped(req, {});
+
+    if (req.user.role === "SUPER_ADMIN" && req.query.hospitalId) {
+      if (req.query.hospitalId === "platform") {
+        baseFilter.hospitalId = null;
+      } else if (!mongoose.Types.ObjectId.isValid(req.query.hospitalId)) {
+        throw httpError(400, "Invalid hospital ID filter");
+      } else {
+        baseFilter.hospitalId = new mongoose.Types.ObjectId(req.query.hospitalId);
+      }
+    }
+
+    if (req.query.isActive !== undefined && req.query.isActive !== "") {
+      baseFilter.isActive = req.query.isActive === "true";
+    }
+
+    if (req.query.search && req.query.search.trim()) {
+      const pattern = new RegExp(escapeRegex(req.query.search.trim()), "i");
+      baseFilter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
+    }
+
+    const filter = { ...baseFilter };
     if (req.query.role) {
       filter.role = req.query.role;
     }
-    if (req.query.isActive !== undefined) {
-      filter.isActive = req.query.isActive === "true";
-    }
-    const [users, total] = await Promise.all([
+
+    const [users, total, roleAgg] = await Promise.all([
       User.find(filter)
         .select(visible)
+        .populate("hospitalId", "name code status isActive")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
       User.countDocuments(filter),
+      User.aggregate([{ $match: baseFilter }, { $group: { _id: "$role", count: { $sum: 1 } } }]),
     ]);
+
+    const roleCounts = Object.fromEntries(roleAgg.map((r) => [r._id, r.count]));
+
     res.json({
       success: true,
-      data: { users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
+      data: {
+        users,
+        roleCounts,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      },
     });
   } catch (error) {
     next(error);
   }
 };
+
 export const getUser = async (req, res, next) => {
   try {
-    const user = await User.findOne(scoped(req, { _id: req.params.id })).select(visible);
+    const user = await User.findOne(scoped(req, { _id: req.params.id }))
+      .select(visible)
+      .populate("hospitalId", "name code status isActive");
     if (!user) {
       throw httpError(404, "User not found");
     }
@@ -59,6 +93,7 @@ export const getUser = async (req, res, next) => {
     next(error);
   }
 };
+
 export const updateUser = async (req, res, next) => {
   try {
     const user = await ensureManageable(req, req.params.id);
@@ -90,6 +125,7 @@ export const updateUser = async (req, res, next) => {
     next(error);
   }
 };
+
 export const setUserActive = async (req, res, next) => {
   try {
     if (typeof req.body.isActive !== "boolean") {
@@ -106,13 +142,14 @@ export const setUserActive = async (req, res, next) => {
       action: user.isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
       resource: "User",
       resourceId: user._id,
-      description: "Changed user account status",
+      description: `Changed user account status (${user.role})`,
     });
     res.json({ success: true, data: { user } });
   } catch (error) {
     next(error);
   }
 };
+
 export const provisionPatientAccount = async (req, res, next) => {
   try {
     const patient = await Patient.findOne(scoped(req, { _id: req.body.patientId }));

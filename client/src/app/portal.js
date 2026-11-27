@@ -25,6 +25,29 @@ import { renderDoctorLabDashboard, bindDoctorLabDashboard } from "../modules/lab
 import { renderPharmacistDashboard, bindPharmacistDashboard } from "../modules/pharmacy/pharmacistDashboard.js";
 import { renderHospitalAdminPharmacy, bindHospitalAdminPharmacy } from "../modules/pharmacy/stockReceiving.js";
 import { renderBillingDashboard, bindBillingDashboard } from "../modules/billing/billingDashboard.js";
+import {
+  renderSuperAdminDashboard,
+  bindSuperAdminDashboard,
+  fetchPlatformAnalytics,
+} from "../modules/superAdmin/superAdminDashboard.js";
+import {
+  renderHospitalsList,
+  bindHospitalsList,
+  fetchHospitalsList,
+  renderHospitalDetails,
+  bindHospitalDetails,
+  fetchHospitalOverview,
+} from "../modules/superAdmin/hospitalManagement.js";
+import {
+  renderUsersDirectory,
+  bindUsersDirectory,
+  fetchUsersDirectory,
+} from "../modules/superAdmin/usersDirectory.js";
+import {
+  renderFinancialOverview,
+  bindFinancialOverview,
+  fetchFinancialOverview,
+} from "../modules/superAdmin/financialOverview.js";
 
 const app = document.querySelector("#app");
 const esc = (value = "") => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -64,6 +87,11 @@ const dashboardCopy = {
 const overview = async (user) => {
   const [title, description] = dashboardCopy[user.role] || ["Overview", "Review your permitted operational workflows."];
   const todayStr = new Date().toISOString().slice(0, 10);
+
+  if (user.role === "SUPER_ADMIN") {
+    const data = await fetchPlatformAnalytics({ months: "6", startDate: "", endDate: "" });
+    return renderSuperAdminDashboard(data, { months: "6", startDate: "", endDate: "" });
+  }
 
   if (user.role === "DOCTOR") {
     let appts = [];
@@ -340,6 +368,20 @@ export const route = async () => {
     app.innerHTML = dashboardLayout(user, section, "Overview", loader("Loading operational data"));
     bindShell();
     try {
+      if (user.role === "SUPER_ADMIN") {
+        let saFilters = { months: "6", startDate: "", endDate: "" };
+        const loadSaOverview = async (nextFilters) => {
+          saFilters = nextFilters;
+          const main = document.querySelector(".admin-main");
+          main.innerHTML = loader("Loading platform analytics");
+          const data = await fetchPlatformAnalytics(saFilters);
+          main.innerHTML = renderSuperAdminDashboard(data, saFilters);
+          bindSuperAdminDashboard(loadSaOverview);
+          bindShell();
+        };
+        await loadSaOverview(saFilters);
+        return true;
+      }
       document.querySelector(".admin-main").innerHTML = await overview(user);
       if (user.role === "DOCTOR") {
         const res = await api.get("/appointments").catch(() => ({ appointments: [] }));
@@ -349,6 +391,107 @@ export const route = async () => {
     } catch {
       document.querySelector(".admin-main").innerHTML = '<section class="admin-state state-error"><h2>Overview unavailable</h2><p>Please retry after checking the connection.</p></section>';
     }
+    return true;
+  }
+
+  // 1b. Super Admin: Hospitals Management & Hospital Details
+  if (section === "hospitals" && user.role === "SUPER_ADMIN") {
+    const hospitalId = path.split("/")[3] || null;
+    if (hospitalId) {
+      app.innerHTML = dashboardLayout(user, section, "Hospital Details", loader("Loading hospital command view"));
+      bindShell();
+      let activeTab = "overview";
+      const loadDetail = async () => {
+        try {
+          const overviewData = await fetchHospitalOverview(hospitalId);
+          const main = document.querySelector(".admin-main");
+          const renderTab = (tab) => {
+            activeTab = tab;
+            main.innerHTML = renderHospitalDetails(overviewData, activeTab);
+            bindHospitalDetails(hospitalId, overviewData, activeTab, renderTab, loadDetail);
+            bindShell();
+          };
+          renderTab(activeTab);
+        } catch (err) {
+          document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Hospital unavailable</h2><p>${esc(err.message)}</p><a href="/app/hospitals" data-admin-link class="admin-button secondary" style="display:inline-flex;align-items:center;text-decoration:none;">Back to Hospitals</a></section>`;
+          bindShell();
+        }
+      };
+      await loadDetail();
+      return true;
+    }
+
+    app.innerHTML = dashboardLayout(user, section, "Hospitals", loader("Loading hospitals"));
+    bindShell();
+    let hospFilters = { search: "", status: "", isActive: "", page: 1, limit: 20 };
+    const loadHospitals = async (nextFilters) => {
+      hospFilters = nextFilters;
+      try {
+        const data = await fetchHospitalsList(hospFilters);
+        const main = document.querySelector(".admin-main");
+        main.innerHTML = renderHospitalsList(data, hospFilters);
+        bindHospitalsList(hospFilters, loadHospitals);
+        bindShell();
+      } catch (err) {
+        document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Hospitals unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+        document.querySelector("[data-retry]")?.addEventListener("click", route);
+      }
+    };
+    await loadHospitals(hospFilters);
+    return true;
+  }
+
+  // 1c. Super Admin: Users Directory
+  if (section === "users" && user.role === "SUPER_ADMIN") {
+    app.innerHTML = dashboardLayout(user, section, "Users Directory", loader("Loading users directory"));
+    bindShell();
+    let userFilters = { search: "", hospitalId: "", role: "", isActive: "", page: 1, limit: 20, viewMode: "grouped" };
+    let hospitalsCache = [];
+    const loadUsers = async (nextFilters) => {
+      userFilters = nextFilters;
+      try {
+        const [usersData, hospData] = await Promise.all([
+          fetchUsersDirectory(userFilters),
+          hospitalsCache.length ? Promise.resolve({ hospitals: hospitalsCache }) : fetchHospitalsList({ limit: 100 }),
+        ]);
+        hospitalsCache = hospData.hospitals || [];
+        const main = document.querySelector(".admin-main");
+        main.innerHTML = renderUsersDirectory(usersData, hospitalsCache, userFilters);
+        bindUsersDirectory(userFilters, loadUsers);
+        bindShell();
+      } catch (err) {
+        document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Users unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+        document.querySelector("[data-retry]")?.addEventListener("click", route);
+      }
+    };
+    await loadUsers(userFilters);
+    return true;
+  }
+
+  // 1d. Super Admin: Financial Overview
+  if (section === "financials" && user.role === "SUPER_ADMIN") {
+    app.innerHTML = dashboardLayout(user, section, "Financial Overview", loader("Loading financial analytics"));
+    bindShell();
+    let finFilters = { hospitalId: "", months: "6" };
+    let hospitalsCache = [];
+    const loadFinancials = async (nextFilters) => {
+      finFilters = nextFilters;
+      try {
+        const [finData, hospData] = await Promise.all([
+          fetchFinancialOverview(finFilters),
+          hospitalsCache.length ? Promise.resolve({ hospitals: hospitalsCache }) : fetchHospitalsList({ limit: 100 }),
+        ]);
+        hospitalsCache = hospData.hospitals || [];
+        const main = document.querySelector(".admin-main");
+        main.innerHTML = renderFinancialOverview(finData, hospitalsCache, finFilters);
+        bindFinancialOverview(loadFinancials);
+        bindShell();
+      } catch (err) {
+        document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Financials unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+        document.querySelector("[data-retry]")?.addEventListener("click", route);
+      }
+    };
+    await loadFinancials(finFilters);
     return true;
   }
 
