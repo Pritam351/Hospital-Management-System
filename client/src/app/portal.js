@@ -445,7 +445,16 @@ export const route = async () => {
   if (section === "users" && user.role === "SUPER_ADMIN") {
     app.innerHTML = dashboardLayout(user, section, "Users Directory", loader("Loading users directory"));
     bindShell();
-    let userFilters = { search: "", hospitalId: "", role: "", isActive: "", page: 1, limit: 20, viewMode: "grouped" };
+    const urlParams = new URLSearchParams(location.search);
+    let userFilters = {
+      search: urlParams.get("search") || "",
+      hospitalId: urlParams.get("hospitalId") || "",
+      role: urlParams.get("role") || "",
+      isActive: urlParams.get("isActive") || "",
+      page: 1,
+      limit: 20,
+      viewMode: "grouped",
+    };
     let hospitalsCache = [];
     const loadUsers = async (nextFilters) => {
       userFilters = nextFilters;

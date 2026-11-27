@@ -727,6 +727,16 @@ body.modal-open { overflow: hidden; }
 .sa-user-group { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
 .sa-user-group-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 13px; }
 .sa-user-group-head code { margin-left: 6px; font-size: 11px; color: var(--muted); }
+.sa-modal { border: 0; border-radius: 10px; padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(23, 44, 58, .22); background: #fff; color: var(--text); }
+.sa-modal::backdrop { background: rgba(15, 23, 42, .48); }
+.sa-modal-card { padding: 22px 24px; }
+.sa-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.sa-modal-head h3 { margin: 0 0 4px; font-size: 18px; }
+.sa-modal-head p { margin: 0; font-size: 12px; color: var(--muted); }
+.sa-modal-close { border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.sa-modal-close:hover { color: var(--text); }
+.sa-modal-form { padding-bottom: 0; }
+.sa-modal-form input:disabled { background: var(--surface-2); color: var(--text); font-weight: 600; cursor: not-allowed; }
 @media (max-width: 960px) {
   .sa-charts-grid, .sa-detail-grid { grid-template-columns: 1fr; }
 }

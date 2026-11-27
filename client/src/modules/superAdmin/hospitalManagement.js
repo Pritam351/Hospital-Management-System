@@ -2,6 +2,7 @@ import { api } from "../../core/api/apiClient.js";
 import { statusBadge } from "../../components/common/Table.js";
 import { showToast } from "../../components/common/Toast.js";
 import { esc, formatCurrency, formatNumber, renderHorizontalBarChart } from "./charts.js";
+import { openCreateHospitalAdminModal } from "./createAdminModal.js";
 
 const generateTempPassword = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
@@ -149,8 +150,9 @@ export const renderHospitalsList = (data, filters = {}) => {
                             <br><small style="color:var(--warning);">Due: ${formatCurrency(h.outstandingBalance)}</small>
                           </td>
                           <td>
-                            <div style="display:flex;gap:6px;align-items:center;">
+                            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                               <a href="/app/hospitals/${esc(h._id)}" data-admin-link class="admin-button secondary sa-btn-sm" style="display:inline-flex;align-items:center;text-decoration:none;">Details</a>
+                              <button type="button" class="admin-button primary sa-btn-sm" data-open-create-admin="${esc(h._id)}" data-hosp-name="${esc(h.name)}" data-hosp-code="${esc(h.code)}">Create Hospital Admin</button>
                               ${statusAction}
                             </div>
                           </td>
@@ -227,6 +229,17 @@ export const bindHospitalsList = (filters, onReload) => {
     btn.addEventListener("click", () => {
       const page = Number(btn.getAttribute("data-hosp-page"));
       if (page >= 1) onReload({ ...filters, page });
+    });
+  });
+
+  document.querySelectorAll("[data-open-create-admin]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openCreateHospitalAdminModal({
+        hospitalId: btn.getAttribute("data-open-create-admin"),
+        hospitalName: btn.getAttribute("data-hosp-name"),
+        hospitalCode: btn.getAttribute("data-hosp-code"),
+        onSuccess: () => onReload(filters),
+      });
     });
   });
 };
@@ -593,14 +606,15 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
         <h2>${esc(h.name)} <code style="font-size:15px;vertical-align:middle;">${esc(h.code)}</code></h2>
         <p>${statusBadge(h.status)} ${statusBadge(h.isActive ? "ACTIVE" : "INACTIVE")} &nbsp;•&nbsp; ${esc(h.email)} &nbsp;•&nbsp; ${esc(h.phone)}</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="admin-button primary" data-detail-create-admin>+ Create Hospital Admin</button>
         ${
           h.status === "PENDING"
-            ? `<button type="button" class="admin-button primary" data-detail-status="VERIFIED">Verify Hospital</button>`
+            ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Verify Hospital</button>`
             : h.status === "VERIFIED"
               ? `<button type="button" class="admin-button secondary" data-detail-status="SUSPENDED">Suspend Hospital</button>`
               : h.status === "SUSPENDED"
-                ? `<button type="button" class="admin-button primary" data-detail-status="VERIFIED">Reactivate Hospital</button>`
+                ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Reactivate Hospital</button>`
                 : ""
         }
       </div>
@@ -620,6 +634,16 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
 };
 
 export const bindHospitalDetails = (hospitalId, overview, activeTab, onTabChange, onReload) => {
+  const h = overview.hospital || {};
+  document.querySelector("[data-detail-create-admin]")?.addEventListener("click", () => {
+    openCreateHospitalAdminModal({
+      hospitalId,
+      hospitalName: h.name,
+      hospitalCode: h.code,
+      onSuccess: () => onReload(),
+    });
+  });
+
   document.querySelectorAll("[data-hosp-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       onTabChange(btn.getAttribute("data-hosp-tab"));
