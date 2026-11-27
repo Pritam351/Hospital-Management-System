@@ -771,7 +771,7 @@ export const route = async () => {
   }
 
   // 10. Fallback generic module renderer (Users, Hospitals for Super Admin, etc.)
-  const config = moduleConfig[section];  if (!config) {
+  const config = moduleConfig[section]; if (!config) {
     app.innerHTML = dashboardLayout(user, section, "Unknown module", noAccess());
     bindShell();
     return true;

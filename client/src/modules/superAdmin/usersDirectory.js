@@ -83,12 +83,11 @@ const renderGroupedUsers = (users, hospitalsById) => {
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span class="status-badge neutral">${g.users.length} user${g.users.length === 1 ? "" : "s"}</span>
-          ${
-            g.id !== "platform"
-              ? `<button type="button" class="admin-button primary sa-btn-sm" data-users-create-admin="${esc(g.id)}" data-hosp-name="${esc(g.name)}" data-hosp-code="${esc(g.code)}">+ Create Hospital Admin</button>
+          ${g.id !== "platform"
+          ? `<button type="button" class="admin-button primary sa-btn-sm" data-users-create-admin="${esc(g.id)}" data-hosp-name="${esc(g.name)}" data-hosp-code="${esc(g.code)}">+ Create Hospital Admin</button>
                  <a href="/app/hospitals/${esc(g.id)}" data-admin-link class="admin-button secondary sa-btn-sm" style="display:inline-flex;align-items:center;text-decoration:none;">Hospital Details</a>`
-              : ""
-          }
+          : ""
+        }
         </div>
       </div>
       <div class="table-scroll">
@@ -137,11 +136,10 @@ export const renderUsersDirectory = (data, hospitals = [], filters = {}) => {
         <p>Hospital-scoped user directory with role categorization, status filters, and pagination.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        ${
-          selectedHospital
-            ? `<button type="button" class="admin-button primary" data-users-create-admin="${esc(selectedHospital._id)}" data-hosp-name="${esc(selectedHospital.name)}" data-hosp-code="${esc(selectedHospital.code)}">+ Create Hospital Admin</button>`
-            : ""
-        }
+        ${selectedHospital
+      ? `<button type="button" class="admin-button primary" data-users-create-admin="${esc(selectedHospital._id)}" data-hosp-name="${esc(selectedHospital.name)}" data-hosp-code="${esc(selectedHospital.code)}">+ Create Hospital Admin</button>`
+      : ""
+    }
         <button type="button" class="admin-button ${viewMode === "grouped" ? "primary" : "secondary"}" data-users-view="grouped">Grouped by Hospital</button>
         <button type="button" class="admin-button ${viewMode === "table" ? "primary" : "secondary"}" data-users-view="table">Flat Table</button>
       </div>
@@ -149,12 +147,12 @@ export const renderUsersDirectory = (data, hospitals = [], filters = {}) => {
 
     <section class="sa-role-pills">
       ${ROLE_ORDER.map(
-        (role) => `
+      (role) => `
         <button type="button" class="sa-role-pill ${filters.role === role ? "active" : ""}" data-quick-role="${role}">
           <span>${esc(roleLabel(role))}</span>
           <strong>${formatNumber(roleCounts[role] || 0)}</strong>
         </button>`
-      ).join("")}
+    ).join("")}
     </section>
 
     <section class="data-panel">
@@ -164,18 +162,18 @@ export const renderUsersDirectory = (data, hospitals = [], filters = {}) => {
           <option value="">All Hospitals</option>
           <option value="platform" ${filters.hospitalId === "platform" ? "selected" : ""}>Platform (Super Admin)</option>
           ${hospitals
-            .map(
-              (h) =>
-                `<option value="${esc(h._id)}" ${filters.hospitalId === String(h._id) ? "selected" : ""}>${esc(h.name)} (${esc(h.code)})</option>`
-            )
-            .join("")}
+      .map(
+        (h) =>
+          `<option value="${esc(h._id)}" ${filters.hospitalId === String(h._id) ? "selected" : ""}>${esc(h.name)} (${esc(h.code)})</option>`
+      )
+      .join("")}
         </select>
         <select name="role" aria-label="Filter by role">
           <option value="">All Roles</option>
           ${ROLE_ORDER.map(
-            (role) =>
-              `<option value="${role}" ${filters.role === role ? "selected" : ""}>${esc(roleLabel(role))}</option>`
-          ).join("")}
+        (role) =>
+          `<option value="${role}" ${filters.role === role ? "selected" : ""}>${esc(roleLabel(role))}</option>`
+      ).join("")}
           <option value="SUPER_ADMIN" ${filters.role === "SUPER_ADMIN" ? "selected" : ""}>Super Admin</option>
         </select>
         <select name="isActive" aria-label="Filter by active status">
@@ -186,11 +184,10 @@ export const renderUsersDirectory = (data, hospitals = [], filters = {}) => {
         <button type="submit" class="admin-button secondary">Apply</button>
       </form>
 
-      ${
-        users.length
-          ? viewMode === "grouped"
-            ? renderGroupedUsers(users, hospitalsById)
-            : `<div class="table-scroll">
+      ${users.length
+      ? viewMode === "grouped"
+        ? renderGroupedUsers(users, hospitalsById)
+        : `<div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -208,8 +205,8 @@ export const renderUsersDirectory = (data, hospitals = [], filters = {}) => {
                   </tbody>
                 </table>
               </div>`
-          : `<section class="admin-state"><h2>No matching users</h2><p>Adjust your hospital, role, or search filters.</p></section>`
-      }
+      : `<section class="admin-state"><h2>No matching users</h2><p>Adjust your hospital, role, or search filters.</p></section>`
+    }
 
       <div class="sa-pagination">
         <span>Showing page ${pagination.page} of ${pagination.pages || 1} (${formatNumber(pagination.total)} users)</span>

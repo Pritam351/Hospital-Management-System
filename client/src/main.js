@@ -43,10 +43,118 @@ const setupDetail = async (kind, id) => {
   try { const data = await publicApi[kind](id); const item = data[kind] || data; target.innerHTML = `<article class="detail-panel"><h2>${text(item.name || item.userId?.name || "Profile")}</h2><p>${text(item.description || item.specialisation || "Public details are provided by the participating hospital.")}</p><dl><dt>Contact</dt><dd>${text(item.phone || item.email || "Contact details are not published.")}</dd></dl><a class="button button-primary" href="/book-appointment" data-link>Book appointment</a></article>`; } catch (error) { target.innerHTML = unavailable(error.message || "This profile is unavailable."); }
   finally { if (target.querySelector(".spinner")) target.innerHTML = unavailable("This profile could not be loaded."); }
 };
+const text2 = (value) => String(value || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const initHomeStats = async () => {
+  try {
+    const [hData, deptData, docData] = await Promise.allSettled([
+      publicApi.hospitals(),
+      publicApi.departments(),
+      publicApi.doctors(),
+    ]);
+    const hEl = document.querySelector("#hp-stat-hospitals");
+    const deptEl = document.querySelector("#hp-stat-departments");
+    const docEl = document.querySelector("#hp-stat-doctors");
+    if (hEl && hData.status === "fulfilled") {
+      const count = (hData.value?.hospitals || hData.value?.items || []).length;
+      hEl.textContent = count || "—";
+      hEl.classList.remove("hp-stat-loading");
+    }
+    if (deptEl && deptData.status === "fulfilled") {
+      const count = (deptData.value?.departments || deptData.value?.items || []).length;
+      deptEl.textContent = count || "—";
+      deptEl.classList.remove("hp-stat-loading");
+    }
+    if (docEl && docData.status === "fulfilled") {
+      const count = (docData.value?.doctors || docData.value?.items || []).length;
+      docEl.textContent = count || "—";
+      docEl.classList.remove("hp-stat-loading");
+    }
+  } catch (_) {}
+};
+
+const initHomeHospitals = async () => {
+  const grid = document.querySelector("#hp-hospitals-grid");
+  if (!grid) return;
+  try {
+    const data = await publicApi.hospitals();
+    const items = (data?.hospitals || data?.items || []).slice(0, 6);
+    if (!items.length) {
+      grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No approved hospitals found.</div>`;
+      return;
+    }
+    grid.innerHTML = items.map((h) => {
+      const name = text2(h.name || "Hospital");
+      const city = text2(h.address?.city || h.city || "");
+      const state = text2(h.address?.state || h.state || "");
+      const loc = [city, state].filter(Boolean).join(", ") || "Location not published";
+      const phone = text2(h.phone || "");
+      const id = h._id || h.id || "";
+      return `<div class="hp-hospital-card">
+        <div class="hp-hcard-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <div class="hp-hcard-body">
+          <h3 class="hp-hcard-name">${name}</h3>
+          <p class="hp-hcard-loc">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            ${loc}
+          </p>
+          ${phone ? `<p class="hp-hcard-phone"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.42C1.6 2.3 2.4 1.5 3.52 1.5h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.09 6.09l1.57-1.57a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>${phone}</p>` : ""}
+        </div>
+        <div class="hp-hcard-footer">
+          ${id ? `<a class="hp-hcard-btn" href="/hospitals/${id}" data-link>View Hospital</a>` : `<a class="hp-hcard-btn" href="/hospitals" data-link>View Directory</a>`}
+        </div>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">Hospital information could not be loaded.</div>`;
+  }
+};
+
+const initHomeDoctors = async () => {
+  const grid = document.querySelector("#hp-doctors-grid");
+  if (!grid) return;
+  try {
+    const data = await publicApi.doctors();
+    const items = (data?.doctors || data?.items || []).slice(0, 6);
+    if (!items.length) {
+      grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">No published doctors found.</div>`;
+      return;
+    }
+    grid.innerHTML = items.map((d) => {
+      const name = text2(d.userId?.name || d.name || "Doctor");
+      const spec = text2(d.specialisation || d.specialty || "General Practitioner");
+      const id = d._id || d.id || "";
+      const initials = name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase();
+      return `<div class="hp-doctor-card">
+        <div class="hp-dcard-avatar" aria-hidden="true">${initials}</div>
+        <div class="hp-dcard-body">
+          <h3 class="hp-dcard-name">${name}</h3>
+          <p class="hp-dcard-spec">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            ${spec}
+          </p>
+        </div>
+        ${id ? `<a class="hp-dcard-link" href="/doctors/${id}" data-link>View Profile
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>` : ""}
+      </div>`;
+    }).join("");
+  } catch (err) {
+    grid.innerHTML = `<div class="hp-card-loading" style="color:var(--muted)">Doctor information could not be loaded.</div>`;
+  }
+};
+
 const initializePage = (path) => {
   if (path === "/hospitals") setupDirectory("hospitals");
   if (path === "/departments") setupDirectory("departments");
   if (path === "/doctors") setupDirectory("doctors");
+  if (path === "/") {
+    initHomeStats();
+    initHomeHospitals();
+    initHomeDoctors();
+  }
   const hospital = path.match(/^\/hospitals\/([^/]+)$/); if (hospital) setupDetail("hospital", hospital[1]);
   const doctor = path.match(/^\/doctors\/([^/]+)$/); if (doctor) setupDetail("doctor", doctor[1]);
 };
@@ -76,6 +184,19 @@ const render = () => {
   }
   app.innerHTML = `${header(path)}<main>${pageFor(path)}</main>${footer()}`;
   document.querySelectorAll("[data-link]").forEach((link) => link.addEventListener("click", (event) => { const href = link.getAttribute("href"); if (!href?.startsWith("/")) return; event.preventDefault(); history.pushState({}, "", href); render(); }));
+  // Event delegation for dynamically injected data-link elements (homepage hospital/doctor cards)
+  const delegateHandler = (event) => {
+    const link = event.target.closest("[data-link]");
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (!href?.startsWith("/")) return;
+    event.preventDefault();
+    history.pushState({}, "", href);
+    render();
+  };
+  app.removeEventListener("click", app._delegateHandler);
+  app._delegateHandler = delegateHandler;
+  app.addEventListener("click", delegateHandler);
   document.querySelector(".menu-toggle")?.addEventListener("click", () => document.querySelector(".site-nav").classList.toggle("open"));
   initializePage(path);
 };

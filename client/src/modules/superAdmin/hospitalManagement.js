@@ -29,11 +29,11 @@ const formatDateTime = (val) => {
   return Number.isNaN(d.getTime())
     ? "—"
     : d.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 };
 
 export const renderHospitalsList = (data, filters = {}) => {
@@ -99,9 +99,8 @@ export const renderHospitalsList = (data, filters = {}) => {
         <button type="submit" class="admin-button secondary">Filter</button>
       </form>
 
-      ${
-        hospitals.length
-          ? `<div class="table-scroll">
+      ${hospitals.length
+      ? `<div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -118,22 +117,22 @@ export const renderHospitalsList = (data, filters = {}) => {
                 </thead>
                 <tbody>
                   ${hospitals
-                    .map((h) => {
-                      const primaryAdmin = h.admins?.[0];
-                      const adminHtml = primaryAdmin
-                        ? `<strong>${esc(primaryAdmin.name)}</strong><br><small style="color:var(--muted);">${esc(primaryAdmin.email)}</small>${h.admins.length > 1 ? ` <small class="status-badge neutral">+${h.admins.length - 1}</small>` : ""}`
-                        : `<span class="status-badge warning">No Admin</span>`;
+        .map((h) => {
+          const primaryAdmin = h.admins?.[0];
+          const adminHtml = primaryAdmin
+            ? `<strong>${esc(primaryAdmin.name)}</strong><br><small style="color:var(--muted);">${esc(primaryAdmin.email)}</small>${h.admins.length > 1 ? ` <small class="status-badge neutral">+${h.admins.length - 1}</small>` : ""}`
+            : `<span class="status-badge warning">No Admin</span>`;
 
-                      const statusAction =
-                        h.status === "PENDING"
-                          ? `<button type="button" class="admin-button primary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="VERIFIED">Verify</button>`
-                          : h.status === "VERIFIED"
-                            ? `<button type="button" class="admin-button secondary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="SUSPENDED">Suspend</button>`
-                            : h.status === "SUSPENDED"
-                              ? `<button type="button" class="admin-button primary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="VERIFIED">Reactivate</button>`
-                              : "";
+          const statusAction =
+            h.status === "PENDING"
+              ? `<button type="button" class="admin-button primary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="VERIFIED">Verify</button>`
+              : h.status === "VERIFIED"
+                ? `<button type="button" class="admin-button secondary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="SUSPENDED">Suspend</button>`
+                : h.status === "SUSPENDED"
+                  ? `<button type="button" class="admin-button primary sa-btn-sm" data-hosp-status="${esc(h._id)}" data-target-status="VERIFIED">Reactivate</button>`
+                  : "";
 
-                      return `
+          return `
                         <tr>
                           <td>
                             <a href="/app/hospitals/${esc(h._id)}" data-admin-link><strong>${esc(h.name)}</strong></a>
@@ -158,13 +157,13 @@ export const renderHospitalsList = (data, filters = {}) => {
                           </td>
                         </tr>
                       `;
-                    })
-                    .join("")}
+        })
+        .join("")}
                 </tbody>
               </table>
             </div>`
-          : `<section class="admin-state"><h2>No hospitals found</h2><p>Adjust your search or filters, or onboard a new hospital above.</p></section>`
-      }
+      : `<section class="admin-state"><h2>No hospitals found</h2><p>Adjust your search or filters, or onboard a new hospital above.</p></section>`
+    }
 
       <div class="sa-pagination">
         <span>Showing page ${pagination.page} of ${pagination.pages || 1} (${formatNumber(pagination.total)} total)</span>
@@ -264,8 +263,8 @@ const renderStaffTable = (rows = [], roleTitle = "Staff") => {
         </thead>
         <tbody>
           ${rows
-            .map(
-              (r) => `
+      .map(
+        (r) => `
             <tr>
               <td><strong>${esc(r.name)}</strong></td>
               <td>${esc(r.email)}</td>
@@ -275,8 +274,8 @@ const renderStaffTable = (rows = [], roleTitle = "Staff") => {
               <td>${esc(r.department?.name || "—")}</td>
               <td>${statusBadge(r.isActive ? "ACTIVE" : "INACTIVE")}</td>
             </tr>`
-            )
-            .join("")}
+      )
+      .join("")}
         </tbody>
       </table>
     </div>
@@ -334,13 +333,12 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
           <div class="metric-grid" style="margin-bottom:0;">
             <div class="metric"><span>Administrators</span><strong>${admins.length}</strong></div>
             <div class="metric"><span>Doctors</span><strong>${doctors.length}</strong></div>
-            <div class="metric"><span>Nurses & Staff</span><strong>${
-              (staff.NURSE || []).length +
-              (staff.RECEPTIONIST || []).length +
-              (staff.LAB_TECHNICIAN || []).length +
-              (staff.PHARMACIST || []).length +
-              (staff.ACCOUNTANT || []).length
-            }</strong></div>
+            <div class="metric"><span>Nurses & Staff</span><strong>${(staff.NURSE || []).length +
+      (staff.RECEPTIONIST || []).length +
+      (staff.LAB_TECHNICIAN || []).length +
+      (staff.PHARMACIST || []).length +
+      (staff.ACCOUNTANT || []).length
+      }</strong></div>
             <div class="metric"><span>Patients</span><strong>${formatNumber(overview.patientTotal)}</strong></div>
             <div class="metric"><span>Appointments</span><strong>${formatNumber(overview.appointmentTotal)}</strong></div>
             <div class="metric"><span>Net Collected</span><strong style="color:var(--success);">${formatCurrency(fin.collectedRevenue)}</strong></div>
@@ -385,9 +383,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
 
       <div class="data-panel">
         <h3>Assigned Hospital Administrators</h3>
-        ${
-          admins.length
-            ? `<div class="table-scroll">
+        ${admins.length
+        ? `<div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -401,8 +398,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                   </thead>
                   <tbody>
                     ${admins
-                      .map(
-                        (a) => `
+          .map(
+            (a) => `
                       <tr>
                         <td><strong>${esc(a.name)}</strong></td>
                         <td>${esc(a.email)}</td>
@@ -415,22 +412,21 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                           </button>
                         </td>
                       </tr>`
-                      )
-                      .join("")}
+          )
+          .join("")}
                   </tbody>
                 </table>
               </div>`
-            : `<section class="admin-state"><h2>No Hospital Admin assigned</h2><p>Use the form above to provision a Hospital Administrator for ${esc(h.name)}.</p></section>`
-        }
+        : `<section class="admin-state"><h2>No Hospital Admin assigned</h2><p>Use the form above to provision a Hospital Administrator for ${esc(h.name)}.</p></section>`
+      }
       </div>
     `;
   } else if (activeTab === "doctors") {
     tabContent = `
       <div class="data-panel">
         <h3>Doctors (${doctors.length})</h3>
-        ${
-          doctors.length
-            ? `<div class="table-scroll">
+        ${doctors.length
+        ? `<div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -444,8 +440,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                   </thead>
                   <tbody>
                     ${doctors
-                      .map(
-                        (d) => `
+          .map(
+            (d) => `
                       <tr>
                         <td><strong>${esc(d.userId?.name || "Unknown")}</strong><br><small style="color:var(--muted);">${esc(d.userId?.email || "")}</small></td>
                         <td>${esc(d.specialisation)}</td>
@@ -454,13 +450,13 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                         <td>${statusBadge(d.approvalStatus)}</td>
                         <td>${statusBadge(d.isActive && d.userId?.isActive !== false ? "ACTIVE" : "INACTIVE")}</td>
                       </tr>`
-                      )
-                      .join("")}
+          )
+          .join("")}
                   </tbody>
                 </table>
               </div>`
-            : `<section class="admin-state"><h2>No doctors registered</h2><p>No doctor profiles exist in this hospital yet.</p></section>`
-        }
+        : `<section class="admin-state"><h2>No doctors registered</h2><p>No doctor profiles exist in this hospital yet.</p></section>`
+      }
       </div>
     `;
   } else if (activeTab === "nurses") {
@@ -482,9 +478,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
             <span class="sa-panel-sub">Administrative patient index — sensitive clinical notes are omitted.</span>
           </div>
         </div>
-        ${
-          patients.length
-            ? `<div class="table-scroll">
+        ${patients.length
+        ? `<div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -498,8 +493,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                   </thead>
                   <tbody>
                     ${patients
-                      .map(
-                        (p) => `
+          .map(
+            (p) => `
                       <tr>
                         <td><code>${esc(p.mrn)}</code></td>
                         <td><strong>${esc(`${p.firstName} ${p.lastName || ""}`.trim())}</strong></td>
@@ -508,13 +503,13 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                         <td>${statusBadge(p.isActive ? "ACTIVE" : "INACTIVE")}</td>
                         <td>${formatDate(p.createdAt)}</td>
                       </tr>`
-                      )
-                      .join("")}
+          )
+          .join("")}
                   </tbody>
                 </table>
               </div>`
-            : `<section class="admin-state"><h2>No patients registered</h2><p>No patients are registered in this hospital yet.</p></section>`
-        }
+        : `<section class="admin-state"><h2>No patients registered</h2><p>No patients are registered in this hospital yet.</p></section>`
+      }
       </div>
     `;
   } else if (activeTab === "appointments") {
@@ -526,9 +521,8 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
             <span class="sa-panel-sub">Consultation schedule activity for this hospital</span>
           </div>
         </div>
-        ${
-          appointments.length
-            ? `<div class="table-scroll">
+        ${appointments.length
+        ? `<div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -540,21 +534,21 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
                   </thead>
                   <tbody>
                     ${appointments
-                      .map(
-                        (a) => `
+          .map(
+            (a) => `
                       <tr>
                         <td>${formatDateTime(a.startAt)}</td>
                         <td><strong>${esc(a.patientId ? `${a.patientId.firstName} ${a.patientId.lastName || ""}`.trim() : "—")}</strong> <small style="color:var(--muted);">${esc(a.patientId?.mrn || "")}</small></td>
                         <td>${esc(a.doctorId?.userId?.name || "—")} <small style="color:var(--muted);">${esc(a.doctorId?.specialisation || "")}</small></td>
                         <td>${statusBadge(a.status)}</td>
                       </tr>`
-                      )
-                      .join("")}
+          )
+          .join("")}
                   </tbody>
                 </table>
               </div>`
-            : `<section class="admin-state"><h2>No appointments</h2><p>No appointments have been scheduled at this hospital yet.</p></section>`
-        }
+        : `<section class="admin-state"><h2>No appointments</h2><p>No appointments have been scheduled at this hospital yet.</p></section>`
+      }
       </div>
     `;
   } else if (activeTab === "financial") {
@@ -586,13 +580,13 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
       <article class="data-panel">
         <h3>Payment Method Breakdown</h3>
         ${renderHorizontalBarChart(fin.paymentMethodBreakdown || [], {
-          labelKey: "method",
-          subLabelKey: null,
-          valueKey: "netAmount",
-          color: "var(--primary)",
-          formatValue: formatCurrency,
-          emptyText: "No payments recorded for this hospital.",
-        })}
+      labelKey: "method",
+      subLabelKey: null,
+      valueKey: "netAmount",
+      color: "var(--primary)",
+      formatValue: formatCurrency,
+      emptyText: "No payments recorded for this hospital.",
+    })}
       </article>
     `;
   }
@@ -608,25 +602,24 @@ export const renderHospitalDetails = (overview, activeTab = "overview") => {
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="admin-button primary" data-detail-create-admin>+ Create Hospital Admin</button>
-        ${
-          h.status === "PENDING"
-            ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Verify Hospital</button>`
-            : h.status === "VERIFIED"
-              ? `<button type="button" class="admin-button secondary" data-detail-status="SUSPENDED">Suspend Hospital</button>`
-              : h.status === "SUSPENDED"
-                ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Reactivate Hospital</button>`
-                : ""
-        }
+        ${h.status === "PENDING"
+      ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Verify Hospital</button>`
+      : h.status === "VERIFIED"
+        ? `<button type="button" class="admin-button secondary" data-detail-status="SUSPENDED">Suspend Hospital</button>`
+        : h.status === "SUSPENDED"
+          ? `<button type="button" class="admin-button secondary" data-detail-status="VERIFIED">Reactivate Hospital</button>`
+          : ""
+    }
       </div>
     </section>
 
     <nav class="sa-tabs" aria-label="Hospital sections">
       ${tabs
-        .map(
-          ([key, label]) =>
-            `<button type="button" class="sa-tab ${activeTab === key ? "active" : ""}" data-hosp-tab="${key}">${esc(label)}</button>`
-        )
-        .join("")}
+      .map(
+        ([key, label]) =>
+          `<button type="button" class="sa-tab ${activeTab === key ? "active" : ""}" data-hosp-tab="${key}">${esc(label)}</button>`
+      )
+      .join("")}
     </nav>
 
     <div data-hosp-tab-panel>${tabContent}</div>

@@ -1,3 +1,5 @@
+@import "./homepage.css";
+
 :root {
     --primary: #164e63;
     --primary-hover: #123e50;
@@ -739,5 +741,28 @@ body.modal-open { overflow: hidden; }
 .sa-modal-form input:disabled { background: var(--surface-2); color: var(--text); font-weight: 600; cursor: not-allowed; }
 @media (max-width: 960px) {
   .sa-charts-grid, .sa-detail-grid { grid-template-columns: 1fr; }
+}
+
+/* Homepage: allow full-width sections to escape the max-width main container */
+main:has(.hp-hero) {
+  max-width: 100%;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+/* Sections inside main on other pages still get padding */
+main .section {
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+@media (max-width: 760px) {
+  main .section {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
 }
 
