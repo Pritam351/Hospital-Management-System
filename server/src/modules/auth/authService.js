@@ -185,18 +185,37 @@ export const refreshUser = async (token, metadata = {}) => {
 };
 
 export const logoutUser = async (token) => {
-  if (!token) {
-    return;
+  if (!token || typeof token !== "string" || !REFRESH_SECRET) {
+    return { revoked: false, reason: "missing_or_unconfigured" };
   }
-  await RefreshSession.updateOne(
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, REFRESH_SECRET);
+  } catch {
+    return { revoked: false, reason: "invalid_or_expired" };
+  }
+
+  if (decoded?.tokenType !== "refresh" || !decoded?.sub) {
+    return { revoked: false, reason: "invalid_payload" };
+  }
+
+  const result = await RefreshSession.updateOne(
     {
       tokenHash: hashToken(token),
+      userId: decoded.sub,
       revokedAt: null,
+      expiresAt: { $gt: new Date() },
     },
     {
       $set: { revokedAt: new Date() },
     }
   );
+
+  return {
+    revoked: Boolean(result?.modifiedCount),
+    reason: result?.modifiedCount ? "revoked" : "not_found_or_already_revoked",
+  };
 };
 
 export const createUserAccount = async ({

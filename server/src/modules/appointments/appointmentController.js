@@ -221,7 +221,10 @@ export const getAppointment = async (req, res, next) => {
       throw httpError(404, "Appointment not found");
     }
     if (req.user.role === "PATIENT") {
-      const patient = await Patient.findOne({ userId: req.user._id });
+      const patient = await Patient.findOne({
+        userId: req.user._id,
+        hospitalId: req.user.hospitalId,
+      });
       if (String(appointment.patientId?._id || appointment.patientId) !== String(patient?._id)) {
         throw httpError(403, "Appointment access denied");
       }

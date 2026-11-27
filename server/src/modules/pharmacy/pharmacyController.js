@@ -244,11 +244,56 @@ export const dispense = async (req, res, next) => {
 
     const originalStatus = prescription.status;
 
+    const recordRollbackFailure = (failures, step, error, extra = {}) => {
+      const entry = {
+        step,
+        error: error?.message || String(error),
+        ...extra,
+      };
+      failures.push(entry);
+      console.error("[MEDCORE] Pharmacy rollback step failed", {
+        hospitalId: String(prescription.hospitalId),
+        prescriptionId: String(prescription._id),
+        requestId: req.id || null,
+        ...entry,
+      });
+    };
+
     const releaseClaimOnError = async () => {
-      await Prescription.updateOne(
-        { _id: prescription._id },
-        { $set: { status: originalStatus } }
-      ).catch(() => {});
+      try {
+        await Prescription.updateOne(
+          { _id: prescription._id },
+          { $set: { status: originalStatus } }
+        );
+        return { ok: true };
+      } catch (rollbackErr) {
+        const failure = {
+          step: "prescription_status",
+          targetStatus: originalStatus,
+          error: rollbackErr?.message || String(rollbackErr),
+        };
+        console.error("[MEDCORE] Pharmacy prescription claim rollback failed", {
+          hospitalId: String(prescription.hospitalId),
+          prescriptionId: String(prescription._id),
+          requestId: req.id || null,
+          ...failure,
+        });
+        return { ok: false, failure };
+      }
+    };
+
+    const attachRollbackFailure = (err, failures) => {
+      if (failures.length > 0 && err && typeof err === "object") {
+        err.rollbackFailed = true;
+        err.rollbackFailures = failures;
+        console.error("[MEDCORE] Pharmacy rollback incomplete — manual reconciliation required", {
+          hospitalId: String(prescription.hospitalId),
+          prescriptionId: String(prescription._id),
+          requestId: req.id || null,
+          failureCount: failures.length,
+          failedSteps: failures.map((f) => f.step),
+        });
+      }
     };
 
     // Compute already-dispensed quantities per item index to support safe partial dispensing.
@@ -260,7 +305,10 @@ export const dispense = async (req, res, next) => {
         status: { $ne: "CANCELLED" },
       });
     } catch (err) {
-      await releaseClaimOnError();
+      const claimResult = await releaseClaimOnError();
+      if (!claimResult.ok) {
+        attachRollbackFailure(err, [claimResult.failure]);
+      }
       throw err;
     }
 
@@ -277,8 +325,12 @@ export const dispense = async (req, res, next) => {
     for (const input of req.body.items) {
       const idx = input.prescriptionItemIndex;
       if (!Number.isInteger(idx) || seenIndices.has(idx)) {
-        await releaseClaimOnError();
-        throw httpError(400, "Valid unique prescription item index is required");
+        const validationErr = httpError(400, "Valid unique prescription item index is required");
+        const claimResult = await releaseClaimOnError();
+        if (!claimResult.ok) {
+          attachRollbackFailure(validationErr, [claimResult.failure]);
+        }
+        throw validationErr;
       }
       seenIndices.add(idx);
 
@@ -292,8 +344,12 @@ export const dispense = async (req, res, next) => {
         input.quantity < 1 ||
         input.quantity > remaining
       ) {
-        await releaseClaimOnError();
-        throw httpError(400, "Invalid prescribed quantity");
+        const validationErr = httpError(400, "Invalid prescribed quantity");
+        const claimResult = await releaseClaimOnError();
+        if (!claimResult.ok) {
+          attachRollbackFailure(validationErr, [claimResult.failure]);
+        }
+        throw validationErr;
       }
     }
 
@@ -409,22 +465,52 @@ export const dispense = async (req, res, next) => {
       } catch (err) {
         if (!activeSession) {
           // Compensating rollback for standalone MongoDB
+          const rollbackFailures = [];
           for (const b of deductedBatches) {
-            await Batch.updateOne(
-              { _id: b.batchId },
-              { $inc: { availableQuantity: b.quantity } }
-            ).catch(() => {});
+            try {
+              await Batch.updateOne(
+                { _id: b.batchId },
+                { $inc: { availableQuantity: b.quantity } }
+              );
+            } catch (rollbackErr) {
+              recordRollbackFailure(rollbackFailures, "batch_restore", rollbackErr, {
+                batchId: String(b.batchId),
+                quantity: b.quantity,
+              });
+            }
           }
           if (createdMovementIds.length) {
-            await Movement.deleteMany({ _id: { $in: createdMovementIds } }).catch(() => {});
+            try {
+              await Movement.deleteMany({ _id: { $in: createdMovementIds } });
+            } catch (rollbackErr) {
+              recordRollbackFailure(rollbackFailures, "movement_delete", rollbackErr, {
+                movementCount: createdMovementIds.length,
+              });
+            }
           }
           if (createdInvoice?._id) {
-            await Invoice.deleteOne({ _id: createdInvoice._id }).catch(() => {});
+            try {
+              await Invoice.deleteOne({ _id: createdInvoice._id });
+            } catch (rollbackErr) {
+              recordRollbackFailure(rollbackFailures, "invoice_delete", rollbackErr, {
+                invoiceId: String(createdInvoice._id),
+              });
+            }
           }
           if (createdDisp?._id) {
-            await Dispensation.deleteOne({ _id: createdDisp._id }).catch(() => {});
+            try {
+              await Dispensation.deleteOne({ _id: createdDisp._id });
+            } catch (rollbackErr) {
+              recordRollbackFailure(rollbackFailures, "dispensation_delete", rollbackErr, {
+                dispensationId: String(createdDisp._id),
+              });
+            }
           }
-          await releaseClaimOnError();
+          const claimResult = await releaseClaimOnError();
+          if (!claimResult.ok) {
+            rollbackFailures.push(claimResult.failure);
+          }
+          attachRollbackFailure(err, rollbackFailures);
         }
         throw err;
       }
@@ -437,11 +523,24 @@ export const dispense = async (req, res, next) => {
         await session.commitTransaction();
         await session.endSession();
       } catch (err) {
+        const rollbackFailures = [];
         if (session) {
-          await session.abortTransaction();
-          await session.endSession();
+          try {
+            await session.abortTransaction();
+          } catch (abortErr) {
+            recordRollbackFailure(rollbackFailures, "transaction_abort", abortErr);
+          }
+          try {
+            await session.endSession();
+          } catch (endErr) {
+            recordRollbackFailure(rollbackFailures, "session_end", endErr);
+          }
         }
-        await releaseClaimOnError();
+        const claimResult = await releaseClaimOnError();
+        if (!claimResult.ok) {
+          rollbackFailures.push(claimResult.failure);
+        }
+        attachRollbackFailure(err, rollbackFailures);
         throw err;
       }
     } else {

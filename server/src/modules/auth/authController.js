@@ -79,6 +79,7 @@ export const logout = async (req, res, next) => {
       message: "Logout successful",
     });
   } catch (error) {
+    clearRefreshCookie(res);
     next(error);
   }
 };

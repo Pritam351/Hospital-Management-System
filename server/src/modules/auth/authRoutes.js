@@ -7,15 +7,16 @@ import { validateLogin, validateCreateAccount } from "./authValidation.js";
 import authenticate from "../../middleware/authenticate.js";
 import authorize from "../../middleware/authorize.js";
 import authRateLimit from "../../middleware/authRateLimit.js";
+import csrfOriginCheck from "../../middleware/csrfOriginCheck.js";
 
 const router = express.Router();
 
 // Public authentication routes
 router.post("/login", authRateLimit, validateLogin, login);
-router.post("/refresh", authRateLimit, refresh);
+router.post("/refresh", authRateLimit, csrfOriginCheck, refresh);
 
-// Protected authentication routes
-router.post("/logout", logout);
+// Cookie-authenticated logout (must succeed even when access token is expired)
+router.post("/logout", authRateLimit, csrfOriginCheck, logout);
 
 // Current authenticated user
 router.get("/me", authenticate, getCurrentUser);
