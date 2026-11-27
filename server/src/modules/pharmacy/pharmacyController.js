@@ -9,6 +9,7 @@ import BillingService from "../billing/serviceModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
+import { generateBusinessId } from "../../utils/idGenerator.js";
 const scope = (req, f = {}) => buildTenantFilter(req.user, f);
 const audit = (req, action, resource, item) =>
   writeAuditLog(req, { hospitalId: item.hospitalId, action, resource, resourceId: item._id });
@@ -414,7 +415,7 @@ export const dispense = async (req, res, next) => {
         const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
         const dispPayload = {
           hospitalId: prescription.hospitalId,
-          dispensationNumber: `DSP-${Date.now()}-${String(prescription._id).slice(-4)}`,
+          dispensationNumber: generateBusinessId("DSP", prescription._id),
           prescriptionId: prescription._id,
           patientId: prescription.patientId,
           pharmacistId: req.user._id,
@@ -620,7 +621,7 @@ const _createPharmacyBillingInvoice = async (disp, items, prescription, session 
     total: invTotal,
     outstandingBalance: invTotal,
     status: "ISSUED",
-    invoiceNumber: `INV-PHARM-${Date.now()}-${String(disp._id).slice(-4).toUpperCase()}`,
+    invoiceNumber: generateBusinessId("INV-PHARM", disp._id),
   };
 
   if (session) {

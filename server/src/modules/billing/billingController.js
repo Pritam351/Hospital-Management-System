@@ -6,6 +6,7 @@ import Patient from "../patients/patientModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
+import { generateBusinessId } from "../../utils/idGenerator.js";
 const scope = (req, f = {}) => buildTenantFilter(req.user, f);
 const audit = (req, action, resource, item) =>
   writeAuditLog(req, { hospitalId: item.hospitalId, action, resource, resourceId: item._id });
@@ -111,7 +112,7 @@ export const createInvoice = async (req, res, next) => {
       total,
       outstandingBalance: total,
       dueDate: req.body.dueDate || null,
-      invoiceNumber: `INV-${Date.now()}-${String(patient._id).slice(-4)}`,
+      invoiceNumber: generateBusinessId("INV", patient._id),
     });
     await audit(req, "INVOICE_CREATED", "Invoice", invoice);
     res.status(201).json({ success: true, data: { invoice } });
@@ -220,7 +221,7 @@ export const pay = async (req, res, next) => {
     await invoice.save();
     const payment = await Payment.create({
       hospitalId: invoice.hospitalId,
-      paymentNumber: `PAY-${Date.now()}-${String(invoice._id).slice(-4)}`,
+      paymentNumber: generateBusinessId("PAY", invoice._id),
       invoiceId: invoice._id,
       patientId: invoice.patientId,
       amount: req.body.amount,
@@ -230,7 +231,7 @@ export const pay = async (req, res, next) => {
     });
     const receipt = await Receipt.create({
       hospitalId: invoice.hospitalId,
-      receiptNumber: `RCT-${Date.now()}-${String(payment._id).slice(-4)}`,
+      receiptNumber: generateBusinessId("RCT", payment._id),
       paymentId: payment._id,
       invoiceId: invoice._id,
       patientId: invoice.patientId,

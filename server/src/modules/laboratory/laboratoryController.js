@@ -11,6 +11,7 @@ import BillingService from "../billing/serviceModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
+import { generateBusinessId } from "../../utils/idGenerator.js";
 
 const scope = (req, f = {}) => {
   return buildTenantFilter(req.user, f);
@@ -151,7 +152,7 @@ export const createOrder = async (req, res, next) => {
           price: t.price,
         };
       }),
-      orderNumber: `LAB-${Date.now()}-${String(encounter._id).slice(-4)}`,
+      orderNumber: generateBusinessId("LAB", encounter._id),
     };
 
     // ── Transaction safety ───────────────────────────────────────────────────
@@ -291,7 +292,7 @@ const _createLabBillingInvoice = async (req, order, tests, encounter, session = 
     total,
     outstandingBalance: total,
     status: "ISSUED",
-    invoiceNumber: `INV-LAB-${Date.now()}-${String(order._id).slice(-4)}`,
+    invoiceNumber: generateBusinessId("INV-LAB", order._id),
   };
 
   let invoice;

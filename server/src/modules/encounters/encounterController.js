@@ -6,6 +6,7 @@ import Prescription from "../prescriptions/prescriptionModel.js";
 import { buildTenantFilter } from "../../middleware/tenantScope.js";
 import { httpError } from "../../utils/httpError.js";
 import { writeAuditLog } from "../../utils/audit.js";
+import { generateBusinessId } from "../../utils/idGenerator.js";
 const scope = (req, f = {}) => buildTenantFilter(req.user, f);
 const ownDoctor = (req) =>
   DoctorProfile.findOne({ userId: req.user._id, hospitalId: req.user.hospitalId });
@@ -27,7 +28,7 @@ export const createEncounter = async (req, res, next) => {
       appointmentId: appointment._id,
       patientId: appointment.patientId,
       doctorId: doctor._id,
-      encounterNumber: `ENC-${Date.now()}-${String(appointment._id).slice(-4)}`,
+      encounterNumber: generateBusinessId("ENC", appointment._id),
       createdBy: req.user._id,
     });
     appointment.status = "IN_PROGRESS";
