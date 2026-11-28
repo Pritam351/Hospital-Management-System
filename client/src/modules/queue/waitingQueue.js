@@ -43,7 +43,7 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
 
     <!-- Active Waiting Queue -->
     <section class="data-panel" style="margin-bottom:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">
         <h3 style="margin:0;font-size:16px;">
           Active Waiting Queue <span class="admin-badge-count" style="background:var(--warning);color:#fff;">${waiting.length}</span>
         </h3>
@@ -66,12 +66,12 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
             </thead>
             <tbody>
               ${waiting.map((appt, idx) => {
-                const patientName = appt.patientId ? `${appt.patientId.firstName} ${appt.patientId.lastName || ""}`.trim() : "Patient";
-                const doctorName = appt.doctorId?.userId?.name ? `Dr. ${appt.doctorId.userId.name}` : "Doctor";
-                const spec = appt.doctorId?.specialisation || "—";
-                const timeStr = new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+    const patientName = appt.patientId ? `${appt.patientId.firstName} ${appt.patientId.lastName || ""}`.trim() : "Patient";
+    const doctorName = appt.doctorId?.userId?.name ? `Dr. ${appt.doctorId.userId.name}` : "Doctor";
+    const spec = appt.doctorId?.specialisation || "—";
+    const timeStr = new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 
-                return `
+    return `
                   <tr data-queue-row="${appt._id}">
                     <td><span class="queue-number">${idx + 1}</span></td>
                     <td><strong>${esc(patientName)}</strong></td>
@@ -89,7 +89,7 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
                     </td>
                   </tr>
                 `;
-              }).join("")}
+  }).join("")}
             </tbody>
           </table>
         </div>
@@ -102,7 +102,7 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
 
     <!-- Upcoming Arrivals & Quick Check-in -->
     <section class="data-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">
         <h3 style="margin:0;font-size:16px;">
           Today's Scheduled Arrivals <span class="admin-badge-count">${upcoming.length}</span>
         </h3>
@@ -125,11 +125,11 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
             </thead>
             <tbody>
               ${upcoming.map((appt) => {
-                const patientName = appt.patientId ? `${appt.patientId.firstName} ${appt.patientId.lastName || ""}`.trim() : "Patient";
-                const doctorName = appt.doctorId?.userId?.name ? `Dr. ${appt.doctorId.userId.name}` : "Doctor";
-                const timeStr = new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+    const patientName = appt.patientId ? `${appt.patientId.firstName} ${appt.patientId.lastName || ""}`.trim() : "Patient";
+    const doctorName = appt.doctorId?.userId?.name ? `Dr. ${appt.doctorId.userId.name}` : "Doctor";
+    const timeStr = new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 
-                return `
+    return `
                   <tr data-upcoming-row="${appt._id}">
                     <td><strong>${timeStr}</strong></td>
                     <td>${esc(patientName)}</td>
@@ -148,7 +148,7 @@ export const renderWaitingQueueView = (todayAppointments = [], role = "RECEPTION
                     </td>
                   </tr>
                 `;
-              }).join("")}
+  }).join("")}
             </tbody>
           </table>
         </div>

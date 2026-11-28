@@ -20,7 +20,7 @@ export const patientLayout = (user, current, title, content) => {
 
   return `
 <div class="admin-shell">
-  <aside class="admin-sidebar" id="patient-sidebar">
+  <aside class="admin-sidebar" id="patient-sidebar" aria-label="Patient sidebar">
     <a class="admin-brand" href="/patient/overview" data-patient-link>
       <span>+</span><strong>MEDCORE<small>PATIENT PORTAL</small></strong>
     </a>
@@ -31,13 +31,14 @@ export const patientLayout = (user, current, title, content) => {
     <div class="sidebar-account">
       <strong>${esc(user.name || "Patient")}</strong>
       <span>${esc(roleLabel(user.role))}</span>
-      <button data-sign-out>Sign out</button>
+      <button type="button" data-sign-out>Sign out</button>
     </div>
   </aside>
+  <div class="sidebar-backdrop" data-sidebar-backdrop aria-hidden="true"></div>
   <div class="admin-workspace">
     <header class="admin-header">
-      <button class="sidebar-toggle" data-sidebar-toggle aria-controls="patient-sidebar" aria-label="Toggle navigation">Menu</button>
-      <div>
+      <button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="patient-sidebar" aria-expanded="false" aria-label="Toggle navigation">Menu</button>
+      <div class="admin-header-title">
         <p class="breadcrumbs">MEDCORE / Patient Portal</p>
         <h1>${esc(title)}</h1>
       </div>

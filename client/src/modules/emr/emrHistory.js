@@ -96,28 +96,27 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
     <div style="display:flex;flex-direction:column;gap:16px;">
       <h4 style="margin:0;font-size:15px;color:var(--text-primary);">Encounters & Clinical Records</h4>
 
-      ${
-        !encounters.length
-          ? `<section class="admin-state"><p>No previous clinical encounters recorded for this patient.</p></section>`
-          : encounters
-              .map((enc) => {
-                const rec = records.find(
-                  (r) => String(r.encounterId?._id || r.encounterId) === String(enc._id)
-                );
-                const rx = prescriptions.find(
-                  (p) => String(p.encounterId?._id || p.encounterId) === String(enc._id)
-                );
-                const doc = enc.doctorId || {};
-                const docName = doc.userId?.name || "Attending Doctor";
-                const vitals = enc.vitals || {};
-                const diagnoses = rec?.diagnoses || [];
-                const amendments = rec?.amendments || [];
+      ${!encounters.length
+      ? `<section class="admin-state"><p>No previous clinical encounters recorded for this patient.</p></section>`
+      : encounters
+        .map((enc) => {
+          const rec = records.find(
+            (r) => String(r.encounterId?._id || r.encounterId) === String(enc._id)
+          );
+          const rx = prescriptions.find(
+            (p) => String(p.encounterId?._id || p.encounterId) === String(enc._id)
+          );
+          const doc = enc.doctorId || {};
+          const docName = doc.userId?.name || "Attending Doctor";
+          const vitals = enc.vitals || {};
+          const diagnoses = rec?.diagnoses || [];
+          const amendments = rec?.amendments || [];
 
-                return `
+          return `
                   <article style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:18px;position:relative;" data-record-card="${rec?._id || ""}">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:10px;">
                       <div>
-                        <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
                           <strong style="font-size:15px;color:var(--text-primary);">${enc.occurredAt ? new Date(enc.occurredAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "Visit"}</strong>
                           <code>${esc(enc.encounterNumber || "—")}</code>
                           ${statusBadge(rec?.status || enc.status)}
@@ -126,16 +125,15 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
                       </div>
 
                       <div style="display:flex;gap:6px;">
-                        ${
-                          rec?.status === "SIGNED"
-                            ? `<button type="button" class="admin-action-btn" data-amend-btn="${rec._id}" style="color:var(--primary);border-color:var(--primary);" title="Create structured clinical amendment">Amend Record</button>`
-                            : ""
-                        }
+                        ${rec?.status === "SIGNED"
+              ? `<button type="button" class="admin-action-btn" data-amend-btn="${rec._id}" style="color:var(--primary);border-color:var(--primary);" title="Create structured clinical amendment">Amend Record</button>`
+              : ""
+            }
                       </div>
                     </div>
 
                     <!-- Complaints & Vitals -->
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px;">
+                    <div class="resp-grid-2" style="margin-bottom:12px;">
                       <div>
                         <span style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;">Chief Complaint</span>
                         <p style="margin:2px 0 0;font-size:13px;color:var(--text-primary);">${esc(enc.chiefComplaint || "General consultation")}</p>
@@ -156,9 +154,8 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
                     </div>
 
                     <!-- Diagnoses & Treatment Plan -->
-                    ${
-                      rec
-                        ? `
+                    ${rec
+              ? `
                         <div style="background:var(--secondary-surface,#F0F4F6);border-radius:6px;padding:12px;margin-bottom:10px;">
                           <div style="margin-bottom:6px;">
                             <span style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;">Diagnoses:</span>
@@ -172,31 +169,28 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
                             <p style="margin:2px 0 0;font-size:13px;color:var(--text-secondary);">${esc(rec.treatmentPlan || "Documented in clinical chart")}</p>
                           </div>
 
-                          ${
-                            rec.clinicalNotes
-                              ? `<div>
+                          ${rec.clinicalNotes
+                ? `<div>
                                   <span style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;">Clinical Notes:</span>
                                   <p style="margin:2px 0 0;font-size:13px;color:var(--text-secondary);">${esc(rec.clinicalNotes)}</p>
                                 </div>`
-                              : ""
-                          }
+                : ""
+              }
 
-                          ${
-                            rec.followUp
-                              ? `<div style="margin-top:4px;font-size:12px;color:var(--primary);font-weight:500;">
+                          ${rec.followUp
+                ? `<div style="margin-top:4px;font-size:12px;color:var(--primary);font-weight:500;">
                                   Follow-up: ${esc(rec.followUp)}
                                 </div>`
-                              : ""
-                          }
+                : ""
+              }
                         </div>
                       `
-                        : ""
-                    }
+              : ""
+            }
 
                     <!-- Associated Prescription if any -->
-                    ${
-                      rx && rx.items?.length
-                        ? `
+                    ${rx && rx.items?.length
+              ? `
                         <div style="border-top:1px dashed var(--border);padding-top:8px;margin-top:8px;font-size:12px;">
                           <span style="font-weight:600;color:var(--text-primary);">Prescribed Medications (${rx.items.length}):</span>
                           <span style="color:var(--text-secondary);margin-left:6px;">
@@ -204,19 +198,18 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
                           </span>
                         </div>
                       `
-                        : ""
-                    }
+              : ""
+            }
 
                     <!-- Clinical Amendments Audit History -->
-                    ${
-                      amendments.length
-                        ? `
+                    ${amendments.length
+              ? `
                         <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
                           <span style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;">Clinical Amendments (${amendments.length}):</span>
                           <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
                             ${amendments
-                              .map(
-                                (am) => `
+                .map(
+                  (am) => `
                               <div style="font-size:12px;background:#FFF5E6;border-left:3px solid #D97706;padding:6px 10px;border-radius:0 4px 4px 0;">
                                 <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;">
                                   <span>Author: ${esc(am.authorId?.name || "Physician")}</span>
@@ -225,18 +218,18 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
                                 <div style="margin-top:2px;"><strong>Reason:</strong> ${esc(am.reason)}</div>
                               </div>
                             `
-                              )
-                              .join("")}
+                )
+                .join("")}
                           </div>
                         </div>
                       `
-                        : ""
-                    }
+              : ""
+            }
                   </article>
                 `;
-              })
-              .join("")
-      }
+        })
+        .join("")
+    }
     </div>
   `;
 
@@ -254,7 +247,7 @@ const renderEmrContent = (container, bodyEl, patient, records, encounters, presc
   });
 };
 
-const openAmendmentDialog = (container, record, onAmended = () => {}) => {
+const openAmendmentDialog = (container, record, onAmended = () => { }) => {
   const dialogEl = document.createElement("div");
   dialogEl.className = "modal-backdrop";
   dialogEl.style.zIndex = "1000";

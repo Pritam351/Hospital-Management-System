@@ -1,4 +1,5 @@
 import { dashboardLayout } from "../components/layout/DashboardLayout.js";
+import { closeSidebar, initSidebarController } from "../components/layout/Sidebar.js";
 import { dataTable } from "../components/common/Table.js";
 import { loader } from "../components/common/Loader.js";
 import { searchBar } from "../components/common/SearchBar.js";
@@ -299,23 +300,37 @@ const bindLogin = () => {
 };
 
 const bindShell = () => {
-  document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () => document.querySelector(".admin-shell")?.classList.toggle("sidebar-open"));
-  document.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
-    const user = getSessionUser();
-    const roleName = user?.role ? roleLabel(user.role) : "User";
-    await signOut();
-    history.pushState({}, "", "/login");
-    await route();
-    showToast(`Signed out successfully (${roleName})`, "neutral");
+  initSidebarController();
+  const shell = document.querySelector(".admin-shell");
+  if (!shell || shell.dataset.shellBound === "true") return;
+  shell.dataset.shellBound = "true";
+
+  shell.addEventListener("click", async (event) => {
+    const signOutBtn = event.target.closest("[data-sign-out]");
+    if (signOutBtn) {
+      closeSidebar();
+      const user = getSessionUser();
+      const roleName = user?.role ? roleLabel(user.role) : "User";
+      await signOut();
+      history.pushState({}, "", "/login");
+      await route();
+      showToast(`Signed out successfully (${roleName})`, "neutral");
+      return;
+    }
+
+    const adminLink = event.target.closest("[data-admin-link]");
+    if (adminLink) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      closeSidebar();
+      history.pushState({}, "", adminLink.getAttribute("href"));
+      route();
+    }
   });
-  document.querySelectorAll("[data-admin-link]").forEach((link) => link.addEventListener("click", (event) => {
-    event.preventDefault();
-    history.pushState({}, "", link.getAttribute("href"));
-    route();
-  }));
 };
 
 export const route = async () => {
+  closeSidebar();
   const path = location.pathname;
   if (path === "/login") {
     const user = getSessionUser();

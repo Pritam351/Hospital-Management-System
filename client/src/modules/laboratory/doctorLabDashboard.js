@@ -80,11 +80,11 @@ export const renderDoctorLabDashboard = (orders = []) => {
     </section>
 
     <section class="data-panel" style="margin-top:20px;">
-      <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="table-search" style="flex:1;min-width:260px;margin:0;">
+      <div class="admin-toolbar" style="margin-bottom:12px;">
+        <div class="table-search" style="margin:0;">
           <input type="search" placeholder="Search by order number, patient MRN or name…" data-doctor-lab-search />
         </div>
-        <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-doctor-lab-tabs>
+        <div class="tab-group" style="background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-doctor-lab-tabs>
           <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${orders.length})</button>
           <button type="button" class="tab-btn" data-filter="RELEASED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Released (${released})</button>
           <button type="button" class="tab-btn" data-filter="PENDING" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Pending</button>
@@ -121,22 +121,22 @@ export const renderDoctorLabTable = (orders = []) => {
         </thead>
         <tbody>
           ${orders
-            .map((o) => {
-              const patient = o.patientId || {};
-              const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
-              const tests = (o.tests || []).map((t) => esc(t.name)).join(", ") || "—";
-              const statusLabel = STATUS_LABELS[o.status] || o.status;
+      .map((o) => {
+        const patient = o.patientId || {};
+        const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+        const tests = (o.tests || []).map((t) => esc(t.name)).join(", ") || "—";
+        const statusLabel = STATUS_LABELS[o.status] || o.status;
 
-              let actions = "";
-              if (o.status === "RELEASED") {
-                actions = `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-view-report="${o._id}">View Report</button>`;
-              } else if (["CANCELLED", "REJECTED"].includes(o.status)) {
-                actions = `<span style="color:var(--muted);font-size:12px;">${esc(statusLabel)}</span>`;
-              } else {
-                actions = `<span style="color:var(--warning);font-size:12px;">⏳ ${esc(statusLabel)}</span>`;
-              }
+        let actions = "";
+        if (o.status === "RELEASED") {
+          actions = `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-view-report="${o._id}">View Report</button>`;
+        } else if (["CANCELLED", "REJECTED"].includes(o.status)) {
+          actions = `<span style="color:var(--muted);font-size:12px;">${esc(statusLabel)}</span>`;
+        } else {
+          actions = `<span style="color:var(--warning);font-size:12px;">⏳ ${esc(statusLabel)}</span>`;
+        }
 
-              return `
+        return `
                 <tr>
                   <td><code style="font-size:12px;">${esc(o.orderNumber || "—")}</code></td>
                   <td>
@@ -150,8 +150,8 @@ export const renderDoctorLabTable = (orders = []) => {
                   <td style="text-align:right;">${actions}</td>
                 </tr>
               `;
-            })
-            .join("")}
+      })
+      .join("")}
         </tbody>
       </table>
     </div>
@@ -208,9 +208,8 @@ const openDoctorReportModal = async (container, order) => {
             <div><strong>Status:</strong> ${statusBadge(order.status)}</div>
           </div>
 
-          ${
-            results.length
-              ? `
+          ${results.length
+      ? `
             <div class="lab-modal-table-wrap">
               <table class="data-table">
                 <thead>
@@ -227,16 +226,16 @@ const openDoctorReportModal = async (container, order) => {
                 </thead>
                 <tbody>
                   ${results
-                    .map((r) => {
-                      const testName =
-                        (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
-                      const flagColor =
-                        r.abnormalFlag === "CRITICAL"
-                          ? "#D14343"
-                          : r.abnormalFlag === "HIGH" || r.abnormalFlag === "LOW"
-                            ? "#D97706"
-                            : "var(--success)";
-                      return `
+        .map((r) => {
+          const testName =
+            (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
+          const flagColor =
+            r.abnormalFlag === "CRITICAL"
+              ? "#D14343"
+              : r.abnormalFlag === "HIGH" || r.abnormalFlag === "LOW"
+                ? "#D97706"
+                : "var(--success)";
+          return `
                         <tr>
                           <td class="lab-col-wrap"><strong>${esc(testName)}</strong></td>
                           <td><strong>${esc(r.value)}</strong></td>
@@ -248,21 +247,20 @@ const openDoctorReportModal = async (container, order) => {
                           <td>${statusBadge(r.status)}</td>
                         </tr>
                       `;
-                    })
-                    .join("")}
+        })
+        .join("")}
                 </tbody>
               </table>
             </div>`
-              : `<p style="color:var(--muted);font-size:13px;margin:0;">No results are available for this order yet.</p>`
-          }
+      : `<p style="color:var(--muted);font-size:13px;margin:0;">No results are available for this order yet.</p>`
+    }
 
-          ${
-            order.clinicalNotes
-              ? `<div style="margin-top:14px;padding:10px 14px;background:var(--secondary-surface,#F0F4F6);border-radius:6px;font-size:13px;">
+          ${order.clinicalNotes
+      ? `<div style="margin-top:14px;padding:10px 14px;background:var(--secondary-surface,#F0F4F6);border-radius:6px;font-size:13px;">
               <strong>Clinical Notes:</strong> ${esc(order.clinicalNotes)}
             </div>`
-              : ""
-          }
+      : ""
+    }
         </div>
         <div class="lab-modal-footer">
           <button type="button" class="admin-button secondary" data-modal-close>Close</button>
@@ -285,7 +283,7 @@ const openDoctorReportModal = async (container, order) => {
 
 // ─── Bind ─────────────────────────────────────────────────────────────────────
 
-export const bindDoctorLabDashboard = (orders = [], onRefresh = () => {}) => {
+export const bindDoctorLabDashboard = (orders = [], onRefresh = () => { }) => {
   const tableWrapper = document.querySelector("[data-doctor-lab-table]");
   const modalContainer = document.querySelector("[data-doctor-lab-modal]");
   const searchInput = document.querySelector("[data-doctor-lab-search]");

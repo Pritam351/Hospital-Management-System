@@ -11,6 +11,7 @@
  *   - PATIENT users cannot enter /app/* routes (enforced in main.js render()).
  */
 import { patientLayout } from "../components/layout/PatientLayout.js";
+import { closeSidebar, initSidebarController } from "../components/layout/Sidebar.js";
 import { loader } from "../components/common/Loader.js";
 import { showToast } from "../components/common/Toast.js";
 import { api } from "../core/api/apiClient.js";
@@ -44,32 +45,40 @@ const emptyPanel = (title, message) =>
     <h2>${esc(title)}</h2><p>${esc(message)}</p>
   </section>`;
 
-/** Bind sidebar toggle, sign-out and patient navigation links. */
+/** Bind sidebar controller, sign-out and patient navigation links via delegation. */
 const bindShell = () => {
-  document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () =>
-    document.querySelector(".admin-shell")?.classList.toggle("sidebar-open")
-  );
+  initSidebarController();
+  const shell = document.querySelector(".admin-shell");
+  if (!shell || shell.dataset.shellBound === "true") return;
+  shell.dataset.shellBound = "true";
 
-  document.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
-    await signOut();
-    history.pushState({}, "", "/login");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    showToast("Signed out successfully", "neutral");
-  });
+  shell.addEventListener("click", async (event) => {
+    const signOutBtn = event.target.closest("[data-sign-out]");
+    if (signOutBtn) {
+      closeSidebar();
+      await signOut();
+      history.pushState({}, "", "/login");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      showToast("Signed out successfully", "neutral");
+      return;
+    }
 
-  document.querySelectorAll("[data-patient-link]").forEach((link) => {
-    link.addEventListener("click", (event) => {
+    const patientLink = event.target.closest("[data-patient-link]");
+    if (patientLink) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
       event.preventDefault();
-      const href = link.getAttribute("href");
+      const href = patientLink.getAttribute("href");
       if (!href?.startsWith("/")) return;
+      closeSidebar();
       history.pushState({}, "", href);
       patientRoute();
-    });
+    }
   });
 };
 
 /** Main patient portal router. */
 export const patientRoute = async () => {
+  closeSidebar();
   const path = location.pathname;
 
   // This router only handles /patient/* paths.

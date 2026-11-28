@@ -68,11 +68,11 @@ export const renderBillingDashboard = (invoices = [], userRole = "") => {
     </section>
 
     <section class="data-panel" style="margin-top:20px;">
-      <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="table-search" style="flex:1;min-width:260px;margin:0;">
+      <div class="admin-toolbar" style="margin-bottom:12px;">
+        <div class="table-search" style="margin:0;">
           <input type="search" placeholder="Search by invoice number, patient name or MRN…" data-billing-search />
         </div>
-        <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-billing-status-tabs>
+        <div class="tab-group" style="background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-billing-status-tabs>
           <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${invoices.length})</button>
           <button type="button" class="tab-btn" data-filter="ISSUED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Pending (${pending})</button>
           <button type="button" class="tab-btn" data-filter="PARTIALLY_PAID" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Partial (${partial})</button>
@@ -116,14 +116,14 @@ export const renderInvoicesTable = (invoices = [], userRole = "") => {
         </thead>
         <tbody>
           ${invoices.map((inv) => {
-            const patient = inv.patientId || {};
-            const pName = typeof patient === "object"
-              ? `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient"
-              : "Patient";
-            const isPayable = ["ISSUED", "PARTIALLY_PAID"].includes(inv.status);
-            const isCancellable = inv.status === "ISSUED" && inv.paidAmount === 0;
+    const patient = inv.patientId || {};
+    const pName = typeof patient === "object"
+      ? `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient"
+      : "Patient";
+    const isPayable = ["ISSUED", "PARTIALLY_PAID"].includes(inv.status);
+    const isCancellable = inv.status === "ISSUED" && inv.paidAmount === 0;
 
-            return `
+    return `
               <tr data-invoice-row="${inv._id}">
                 <td><code>${esc(inv.invoiceNumber || "—")}</code></td>
                 <td>
@@ -141,16 +141,16 @@ export const renderInvoicesTable = (invoices = [], userRole = "") => {
                   <div style="display:inline-flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
                     <button type="button" class="admin-action-btn" data-action="view-invoice" data-id="${inv._id}">View</button>
                     ${canRecordPayment && isPayable
-                      ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="record-payment" data-id="${inv._id}" data-outstanding="${inv.outstandingBalance}">Record Payment</button>`
-                      : ""}
+        ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="record-payment" data-id="${inv._id}" data-outstanding="${inv.outstandingBalance}">Record Payment</button>`
+        : ""}
                     ${canRecordPayment && isCancellable
-                      ? `<button type="button" class="admin-action-btn" style="color:#D14343;" data-action="cancel-invoice" data-id="${inv._id}">Cancel</button>`
-                      : ""}
+        ? `<button type="button" class="admin-action-btn" style="color:#D14343;" data-action="cancel-invoice" data-id="${inv._id}">Cancel</button>`
+        : ""}
                   </div>
                 </td>
               </tr>
             `;
-          }).join("")}
+  }).join("")}
         </tbody>
       </table>
     </div>
@@ -159,7 +159,7 @@ export const renderInvoicesTable = (invoices = [], userRole = "") => {
 
 // ─── Bind ─────────────────────────────────────────────────────────────────────
 
-export const bindBillingDashboard = (invoices = [], userRole = "", onRefresh = () => {}) => {
+export const bindBillingDashboard = (invoices = [], userRole = "", onRefresh = () => { }) => {
   const tableWrapper = document.querySelector("[data-billing-table-wrapper]");
   const modalContainer = document.querySelector("[data-billing-modal-container]");
   const searchInput = document.querySelector("[data-billing-search]");
@@ -270,7 +270,7 @@ export const bindBillingDashboard = (invoices = [], userRole = "", onRefresh = (
 
 // ─── View Invoice Modal ───────────────────────────────────────────────────────
 
-const openViewInvoiceModal = (container, invoice, payments = [], userRole = "", onRefresh = () => {}) => {
+const openViewInvoiceModal = (container, invoice, payments = [], userRole = "", onRefresh = () => { }) => {
   if (!container) return;
 
   const patient = invoice.patientId || {};
@@ -291,7 +291,7 @@ const openViewInvoiceModal = (container, invoice, payments = [], userRole = "", 
         </div>
         <div style="padding:20px;">
           <!-- Patient Info -->
-          <div style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="resp-grid-2" style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:13px;gap:8px;">
             <div><strong>Patient:</strong> ${esc(pName)}</div>
             <div><strong>MRN:</strong> <code>${esc(patient.mrn || "—")}</code></div>
             <div><strong>Invoice Date:</strong> ${fmt(invoice.createdAt)}</div>
@@ -300,7 +300,7 @@ const openViewInvoiceModal = (container, invoice, payments = [], userRole = "", 
 
           <!-- Line Items -->
           <h4 style="margin:0 0 10px;font-size:14px;">Invoice Items</h4>
-          <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px;">
+          <div class="table-scroll" style="border:1px solid var(--border);border-radius:6px;margin-bottom:16px;">
             <table class="data-table" style="margin:0;">
               <thead>
                 <tr>
@@ -345,7 +345,7 @@ const openViewInvoiceModal = (container, invoice, payments = [], userRole = "", 
           <!-- Payment History -->
           ${payments.length ? `
             <h4 style="margin:0 0 10px;font-size:14px;">Payment History</h4>
-            <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px;">
+            <div class="table-scroll" style="border:1px solid var(--border);border-radius:6px;margin-bottom:16px;">
               <table class="data-table" style="margin:0;">
                 <thead>
                   <tr>

@@ -91,11 +91,11 @@ export const renderDoctorDashboard = (appointments = [], user = {}) => {
 
     <!-- Today's Consultations & Active Patient List -->
     <section class="data-panel" style="margin-top:20px;">
-      <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;">
-        <div class="table-search" style="margin-bottom:0;flex:1;min-width:260px;">
+      <div class="admin-toolbar">
+        <div class="table-search" style="margin-bottom:0;">
           <input type="search" placeholder="Search patient by name, MRN or reason..." data-doc-search />
         </div>
-        <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-doc-status-tabs>
+        <div class="tab-group" style="background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-doc-status-tabs>
           <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${appointments.length})</button>
           <button type="button" class="tab-btn" data-filter="CHECKED_IN" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Waiting (${waitingCount})</button>
           <button type="button" class="tab-btn" data-filter="IN_PROGRESS" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">In-Progress (${inProgressCount})</button>
@@ -111,7 +111,7 @@ export const renderDoctorDashboard = (appointments = [], user = {}) => {
 
     <!-- Upcoming Appointments Section -->
     <section class="data-panel" style="margin-top:24px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
         <div>
           <h3 style="margin:0;font-size:16px;">Upcoming Appointments</h3>
           <p style="margin:0;color:var(--muted);font-size:13px;">Scheduled future appointments assigned to you across upcoming dates.</p>
@@ -154,13 +154,13 @@ export const renderDoctorAppointmentsTable = (appointments = []) => {
         </thead>
         <tbody>
           ${appointments
-            .map((appt) => {
-              const patient = appt.patientId || {};
-              const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
-              const time = appt.startAt ? new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
-              const date = appt.startAt ? new Date(appt.startAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+      .map((appt) => {
+        const patient = appt.patientId || {};
+        const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+        const time = appt.startAt ? new Date(appt.startAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+        const date = appt.startAt ? new Date(appt.startAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
 
-              return `
+        return `
                 <tr data-appt-row="${appt._id}">
                   <td>
                     <div style="font-weight:600;color:var(--text-primary);">${time}</div>
@@ -176,22 +176,21 @@ export const renderDoctorAppointmentsTable = (appointments = []) => {
                   <td>${statusBadge(appt.status)}</td>
                   <td style="text-align:right;">
                     <div style="display:inline-flex;gap:6px;justify-content:flex-end;">
-                      ${
-                        appt.status === "CHECKED_IN"
-                          ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="start-consult" data-id="${appt._id}" title="Start patient consultation">Start Consultation</button>`
-                          : appt.status === "IN_PROGRESS"
-                          ? `<button type="button" class="admin-action-btn" style="background:#D97706;color:#fff;border-color:#D97706;" data-action="resume-consult" data-id="${appt._id}" title="Resume active consultation">Resume</button>`
-                          : appt.status === "COMPLETED"
-                          ? `<button type="button" class="admin-action-btn" data-action="view-summary" data-id="${appt._id}" title="Review completed consultation and prescription">View Record</button>`
-                          : `<span class="status-badge neutral" style="font-size:11px;" title="Patient must be checked in at reception before consultation can begin">Awaiting Check-in</span>`
-                      }
+                      ${appt.status === "CHECKED_IN"
+            ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="start-consult" data-id="${appt._id}" title="Start patient consultation">Start Consultation</button>`
+            : appt.status === "IN_PROGRESS"
+              ? `<button type="button" class="admin-action-btn" style="background:#D97706;color:#fff;border-color:#D97706;" data-action="resume-consult" data-id="${appt._id}" title="Resume active consultation">Resume</button>`
+              : appt.status === "COMPLETED"
+                ? `<button type="button" class="admin-action-btn" data-action="view-summary" data-id="${appt._id}" title="Review completed consultation and prescription">View Record</button>`
+                : `<span class="status-badge neutral" style="font-size:11px;" title="Patient must be checked in at reception before consultation can begin">Awaiting Check-in</span>`
+          }
                       <button type="button" class="admin-action-btn" data-action="view-history" data-patient-id="${patient._id || ""}" title="View patient medical history and prior encounters">EMR History</button>
                     </div>
                   </td>
                 </tr>
               `;
-            })
-            .join("")}
+      })
+      .join("")}
         </tbody>
       </table>
     </div>
@@ -222,15 +221,15 @@ export const renderUpcomingAppointmentsTable = (upcomingAppointments = []) => {
         </thead>
         <tbody>
           ${upcomingAppointments
-            .map((appt) => {
-              const patient = appt.patientId || {};
-              const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
-              const start = new Date(appt.startAt);
-              const dateStr = start.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-              const timeStr = start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
-              const spec = appt.doctorId?.specialisation || "General Medicine";
+      .map((appt) => {
+        const patient = appt.patientId || {};
+        const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+        const start = new Date(appt.startAt);
+        const dateStr = start.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+        const timeStr = start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+        const spec = appt.doctorId?.specialisation || "General Medicine";
 
-              return `
+        return `
                 <tr>
                   <td>
                     <strong>${dateStr}</strong>
@@ -243,15 +242,15 @@ export const renderUpcomingAppointmentsTable = (upcomingAppointments = []) => {
                   <td>${statusBadge(appt.status)}</td>
                 </tr>
               `;
-            })
-            .join("")}
+      })
+      .join("")}
         </tbody>
       </table>
     </div>
   `;
 };
 
-export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = () => {}) => {
+export const bindDoctorDashboard = (appointments = [], user = {}, onRefresh = () => { }) => {
   const tableWrapper = document.querySelector("[data-doc-table-wrapper]");
   const searchInput = document.querySelector("[data-doc-search]");
   const modalContainer = document.querySelector("[data-doc-modal-container]");

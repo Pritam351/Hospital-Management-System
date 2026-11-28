@@ -16,6 +16,7 @@ import { publicApi } from "./core/api/publicApi.js";
 import { empty, unavailable } from "./components/public/States.js";
 import { route as portalRoute } from "./app/portal.js";
 import { patientRoute, renderActivationPage } from "./app/patientPortal.js";
+import { closeSidebar } from "./components/layout/Sidebar.js";
 
 const app = document.querySelector("#app");
 let currentRenderId = 0;
@@ -239,6 +240,7 @@ const initializePage = (path, renderId) => {
 };
 
 const render = () => {
+  closeSidebar();
   const renderId = ++currentRenderId;
   const path = location.pathname;
 

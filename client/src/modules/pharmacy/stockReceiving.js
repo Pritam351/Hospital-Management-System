@@ -76,7 +76,7 @@ export const renderHospitalAdminPharmacy = (medicines = [], batches = []) => {
 
     <!-- Tabs -->
     <section class="data-panel" style="margin-top:20px;">
-      <div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:16px;" data-pharma-admin-tabs>
+      <div class="tab-scroll" style="border-bottom:2px solid var(--border);margin-bottom:16px;" data-pharma-admin-tabs>
         <button type="button" class="tab-btn active" data-tab="tab-catalogue"
           style="padding:8px 16px;border:none;background:transparent;border-bottom:2px solid var(--primary);font-weight:600;color:var(--primary);cursor:pointer;">
           Medicine Catalogue (${medicines.length})
@@ -133,8 +133,8 @@ const renderMedicineCatalogueTable = (medicines = [], stockByMed = new Map()) =>
         </thead>
         <tbody>
           ${medicines.map((m) => {
-            const avail = stockByMed.get(String(m._id)) || 0;
-            return `
+    const avail = stockByMed.get(String(m._id)) || 0;
+    return `
             <tr>
               <td>
                 <strong>${esc(m.name)}</strong>
@@ -154,12 +154,12 @@ const renderMedicineCatalogueTable = (medicines = [], stockByMed = new Map()) =>
               </td>
               <td style="text-align:right;">
                 ${m.isActive !== false
-                  ? `<button type="button" class="admin-action-btn" data-quick-receive="${m._id}">+ Receive Batch</button>`
-                  : ""}
+        ? `<button type="button" class="admin-action-btn" data-quick-receive="${m._id}">+ Receive Batch</button>`
+        : ""}
               </td>
             </tr>
           `;
-          }).join("")}
+  }).join("")}
         </tbody>
       </table>
     </div>
@@ -190,12 +190,12 @@ const renderBatchTable = (batches = []) => {
         </thead>
         <tbody>
           ${batches.map((b) => {
-            const med = b.medicineId || {};
-            const isExpired = new Date(b.expiryDate) <= now;
-            const isLow = b.availableQuantity <= 10;
-            const statusLabel = b.recalled ? "Recalled" : isExpired ? "Expired" : isLow ? "Low Stock" : "Active";
-            const statusColor = b.recalled || isExpired ? "#D14343" : isLow ? "#D97706" : "#25835A";
-            return `
+    const med = b.medicineId || {};
+    const isExpired = new Date(b.expiryDate) <= now;
+    const isLow = b.availableQuantity <= 10;
+    const statusLabel = b.recalled ? "Recalled" : isExpired ? "Expired" : isLow ? "Low Stock" : "Active";
+    const statusColor = b.recalled || isExpired ? "#D14343" : isLow ? "#D97706" : "#25835A";
+    return `
               <tr>
                 <td>
                   <strong>${esc(med.name || "—")}</strong><br/>
@@ -216,7 +216,7 @@ const renderBatchTable = (batches = []) => {
                 <td><span style="font-size:12px;font-weight:600;color:${statusColor};">${statusLabel}</span></td>
               </tr>
             `;
-          }).join("")}
+  }).join("")}
         </tbody>
       </table>
     </div>
@@ -261,7 +261,7 @@ export const renderReceiveStockForm = (medicines = [], preselectedMedicineId = "
                 style="text-transform:uppercase;" required />
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="resp-grid-2">
               <div class="admin-field">
                 <span>Manufacturing Date</span>
                 <input type="date" name="manufacturingDate" />
@@ -277,7 +277,7 @@ export const renderReceiveStockForm = (medicines = [], preselectedMedicineId = "
               <input type="number" name="initialQuantity" min="1" step="1" placeholder="e.g. 100" required />
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="resp-grid-2">
               <div class="admin-field">
                 <span>Purchase Price (₹) *</span>
                 <input type="number" name="purchasePrice" min="0" step="0.01" placeholder="0.00" required />
@@ -301,7 +301,7 @@ export const renderReceiveStockForm = (medicines = [], preselectedMedicineId = "
   `;
 };
 
-export const bindReceiveStockForm = (root = document, onSuccess = () => {}) => {
+export const bindReceiveStockForm = (root = document, onSuccess = () => { }) => {
   const form = root.querySelector("[data-receive-stock-form]");
   if (!form) return;
 
@@ -397,7 +397,7 @@ const openAddMedicineModal = (container, onSuccess) => {
             <span>Medicine Name *</span>
             <input type="text" name="name" placeholder="e.g. Paracetamol" required />
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="resp-grid-2">
             <div class="admin-field">
               <span>Strength *</span>
               <input type="text" name="strength" placeholder="e.g. 500mg" required />
@@ -407,7 +407,7 @@ const openAddMedicineModal = (container, onSuccess) => {
               <input type="text" name="dosageForm" placeholder="e.g. Tablet, Syrup" required />
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="resp-grid-2">
             <div class="admin-field">
               <span>Unit *</span>
               <input type="text" name="unit" placeholder="e.g. tablet, bottle" required />
@@ -459,7 +459,7 @@ const openAddMedicineModal = (container, onSuccess) => {
 
 // ─── Bind Hospital Admin Pharmacy ─────────────────────────────────────────────
 
-export const bindHospitalAdminPharmacy = (onRefresh = () => {}) => {
+export const bindHospitalAdminPharmacy = (onRefresh = () => { }) => {
   const switchTab = (targetTab) => {
     document.querySelectorAll("[data-pharma-admin-tabs] .tab-btn").forEach((b) => {
       const active = b.getAttribute("data-tab") === targetTab;

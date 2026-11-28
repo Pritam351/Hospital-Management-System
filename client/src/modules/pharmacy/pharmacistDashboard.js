@@ -82,18 +82,18 @@ export const renderPharmacistDashboard = (prescriptions = [], batches = []) => {
 
     <!-- Tabs -->
     <section class="data-panel" style="margin-top:20px;">
-      <div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:16px;" data-pharma-tabs>
+      <div class="tab-scroll" style="border-bottom:2px solid var(--border);margin-bottom:16px;" data-pharma-tabs>
         <button type="button" class="tab-btn active" data-tab="tab-prescriptions" style="padding:8px 16px;border:none;background:transparent;border-bottom:2px solid var(--primary);font-weight:600;color:var(--primary);cursor:pointer;">Prescriptions (${prescriptions.length})</button>
         <button type="button" class="tab-btn" data-tab="tab-inventory" style="padding:8px 16px;border:none;background:transparent;font-weight:600;color:var(--muted);cursor:pointer;">Inventory</button>
       </div>
 
       <!-- TAB: Prescriptions -->
       <div id="tab-prescriptions" class="pharma-tab-content">
-        <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <div class="table-search" style="flex:1;min-width:260px;margin:0;">
+        <div class="admin-toolbar" style="margin-bottom:12px;">
+          <div class="table-search" style="margin:0;">
             <input type="search" placeholder="Search by patient name, MRN or prescription number…" data-pharma-search />
           </div>
-          <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-pharma-status-tabs>
+          <div class="tab-group" style="background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-pharma-status-tabs>
             <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${prescriptions.length})</button>
             <button type="button" class="tab-btn" data-filter="SIGNED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">New (${pending})</button>
             <button type="button" class="tab-btn" data-filter="PARTIALLY_DISPENSED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Partial (${partial})</button>
@@ -138,13 +138,13 @@ export const renderPrescriptionsTable = (prescriptions = []) => {
         </thead>
         <tbody>
           ${prescriptions.map((rx) => {
-            const patient = rx.patientId || {};
-            const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
-            const doctor = rx.doctorId || {};
-            const docName = doctor.userId?.name || "Doctor";
-            const medicines = (rx.items || []).map((i) => esc(i.medicineName)).join(", ") || "—";
+    const patient = rx.patientId || {};
+    const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+    const doctor = rx.doctorId || {};
+    const docName = doctor.userId?.name || "Doctor";
+    const medicines = (rx.items || []).map((i) => esc(i.medicineName)).join(", ") || "—";
 
-            return `
+    return `
               <tr data-rx-row="${rx._id}">
                 <td><code>${esc(rx.prescriptionNumber || "—")}</code></td>
                 <td>
@@ -158,14 +158,14 @@ export const renderPrescriptionsTable = (prescriptions = []) => {
                 <td style="text-align:right;">
                   <div style="display:inline-flex;gap:6px;justify-content:flex-end;">
                     ${["SIGNED", "PARTIALLY_DISPENSED"].includes(rx.status)
-                      ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="dispense" data-id="${rx._id}">Dispense</button>`
-                      : ""}
+        ? `<button type="button" class="admin-action-btn" style="background:var(--primary);color:#fff;border-color:var(--primary);" data-action="dispense" data-id="${rx._id}">Dispense</button>`
+        : ""}
                     <button type="button" class="admin-action-btn" data-action="view-rx" data-id="${rx._id}">View</button>
                   </div>
                 </td>
               </tr>
             `;
-          }).join("")}
+  }).join("")}
         </tbody>
       </table>
     </div>
@@ -199,13 +199,13 @@ const renderInventoryPanel = (batches = []) => {
         </thead>
         <tbody>
           ${batches.map((b) => {
-            const med = b.medicineId || {};
-            const isExpired = new Date(b.expiryDate) <= now;
-            const isLow = b.availableQuantity <= 10;
-            const statusLabel = b.recalled ? "Recalled" : isExpired ? "Expired" : isLow ? "Low Stock" : "Active";
-            const statusColor = b.recalled || isExpired ? "#D14343" : isLow ? "#D97706" : "#25835A";
+        const med = b.medicineId || {};
+        const isExpired = new Date(b.expiryDate) <= now;
+        const isLow = b.availableQuantity <= 10;
+        const statusLabel = b.recalled ? "Recalled" : isExpired ? "Expired" : isLow ? "Low Stock" : "Active";
+        const statusColor = b.recalled || isExpired ? "#D14343" : isLow ? "#D97706" : "#25835A";
 
-            return `
+        return `
               <tr>
                 <td><strong>${esc(med.name || "—")}</strong><br/><small style="color:var(--muted);">${esc(med.unit || "")}</small></td>
                 <td><code>${esc(b.batchNumber)}</code></td>
@@ -224,7 +224,7 @@ const renderInventoryPanel = (batches = []) => {
                 <td><span style="font-size:12px;font-weight:600;color:${statusColor};">${statusLabel}</span></td>
               </tr>
             `;
-          }).join("")}
+      }).join("")}
         </tbody>
       </table>
     </div>`}
@@ -233,7 +233,7 @@ const renderInventoryPanel = (batches = []) => {
 
 // ─── Bind ─────────────────────────────────────────────────────────────────────
 
-export const bindPharmacistDashboard = (prescriptions = [], batches = [], onRefresh = () => {}) => {
+export const bindPharmacistDashboard = (prescriptions = [], batches = [], onRefresh = () => { }) => {
   const tableWrapper = document.querySelector("[data-pharma-table-wrapper]");
   const modalContainer = document.querySelector("[data-pharma-modal-container]");
   const searchInput = document.querySelector("[data-pharma-search]");
@@ -408,13 +408,13 @@ const openDispenseModal = async (container, rx, allBatches, onRefresh) => {
 
           <div style="display:flex;flex-direction:column;gap:14px;" data-dispense-items>
             ${(rx.items || []).map((item, idx) => {
-              // Find batches whose medicine name matches the prescription item name
-              const matchedMedId = medicineNameMap.get(item.medicineName?.toLowerCase());
-              const itemBatches = matchedMedId
-                ? availableBatches.filter((b) => String(b.medicineId?._id || b.medicineId) === String(matchedMedId))
-                : [];
+    // Find batches whose medicine name matches the prescription item name
+    const matchedMedId = medicineNameMap.get(item.medicineName?.toLowerCase());
+    const itemBatches = matchedMedId
+      ? availableBatches.filter((b) => String(b.medicineId?._id || b.medicineId) === String(matchedMedId))
+      : [];
 
-              return `
+    return `
                 <div style="border:1px solid var(--border);border-radius:8px;padding:14px;" data-dispense-item="${idx}">
                   <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
                     <div>
@@ -428,7 +428,7 @@ const openDispenseModal = async (container, rx, allBatches, onRefresh) => {
                   ${item.instructions ? `<p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Instructions: ${esc(item.instructions)}</p>` : ""}
 
                   ${itemBatches.length ? `
-                    <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;align-items:end;">
+                    <div class="resp-grid-dispense">
                       <label class="admin-field" style="margin:0;">
                         <span>Select Batch *</span>
                         <select name="batchId_${idx}" data-batch-select="${idx}" required>
@@ -454,13 +454,13 @@ const openDispenseModal = async (container, rx, allBatches, onRefresh) => {
                   `}
                 </div>
               `;
-            }).join("")}
+  }).join("")}
           </div>
 
           ${(rx.items || []).some((item) => {
-            const matchedMedId = medicineNameMap.get(item.medicineName?.toLowerCase());
-            return matchedMedId && availableBatches.some((b) => String(b.medicineId?._id || b.medicineId) === String(matchedMedId));
-          }) ? `
+    const matchedMedId = medicineNameMap.get(item.medicineName?.toLowerCase());
+    return matchedMedId && availableBatches.some((b) => String(b.medicineId?._id || b.medicineId) === String(matchedMedId));
+  }) ? `
             <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;border-top:1px solid var(--border);padding-top:14px;">
               <button type="button" class="admin-button secondary" data-modal-close>Cancel</button>
               <button type="button" class="admin-button primary" data-confirm-dispense-btn>Confirm Dispensing</button>
@@ -563,7 +563,7 @@ const openViewRxModal = (container, rx) => {
           <button type="button" class="admin-button secondary" data-modal-close style="padding:4px 10px;font-size:13px;">✕ Close</button>
         </div>
         <div style="padding:20px;">
-          <div style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="resp-grid-2" style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:13px;gap:8px;">
             <div><strong>Patient:</strong> ${esc(pName)}</div>
             <div><strong>MRN:</strong> <code>${esc(patient.mrn || "—")}</code></div>
             <div><strong>Prescribed by:</strong> Dr. ${esc(docName)}</div>
@@ -572,7 +572,7 @@ const openViewRxModal = (container, rx) => {
             ${rx.signedAt ? `<div><strong>Signed:</strong> ${fmt(rx.signedAt)}</div>` : ""}
           </div>
 
-          <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px;">
+          <div class="table-scroll" style="border:1px solid var(--border);border-radius:6px;margin-bottom:16px;">
             <table class="data-table" style="margin:0;">
               <thead>
                 <tr>

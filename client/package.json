@@ -6,7 +6,12 @@
   "scripts": {
     "dev": "vite --config viteConfig.js",
     "build": "vite build --config viteConfig.js",
-    "preview": "vite preview --config viteConfig.js"
+    "preview": "vite preview --config viteConfig.js",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
   },
-  "devDependencies": { "vite": "^7.0.0" }
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "vite": "^7.0.0"
+  }
 }

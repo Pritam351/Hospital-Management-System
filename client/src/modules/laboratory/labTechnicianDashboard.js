@@ -80,11 +80,11 @@ export const renderLabTechnicianDashboard = (orders = []) => {
     </section>
 
     <section class="data-panel" style="margin-top:20px;">
-      <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="table-search" style="flex:1;min-width:260px;margin:0;">
+      <div class="admin-toolbar" style="margin-bottom:12px;">
+        <div class="table-search" style="margin:0;">
           <input type="search" placeholder="Search by order number, patient MRN or name…" data-lab-search />
         </div>
-        <div class="tab-group" style="display:inline-flex;gap:4px;background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-lab-status-tabs>
+        <div class="tab-group" style="background:var(--secondary-surface,#F0F4F6);padding:4px;border-radius:6px;" data-lab-status-tabs>
           <button type="button" class="tab-btn active" data-filter="ALL" style="padding:6px 12px;border:none;background:var(--surface,#fff);border-radius:4px;cursor:pointer;font-weight:500;font-size:13px;">All (${orders.length})</button>
           <button type="button" class="tab-btn" data-filter="ORDERED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Pending (${pending})</button>
           <button type="button" class="tab-btn" data-filter="SAMPLE_COLLECTED" style="padding:6px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;font-size:13px;">Collected</button>
@@ -122,13 +122,13 @@ export const renderLabOrdersTable = (orders = []) => {
         </thead>
         <tbody>
           ${orders.map((o) => {
-            const patient = o.patientId || {};
-            const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
-            const tests = (o.tests || []).map((t) => esc(t.name)).join(", ") || "—";
+    const patient = o.patientId || {};
+    const pName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "Patient";
+    const tests = (o.tests || []).map((t) => esc(t.name)).join(", ") || "—";
 
-            const actions = _buildActionButtons(o);
+    const actions = _buildActionButtons(o);
 
-            return `
+    return `
               <tr data-order-row="${o._id}">
                 <td><code>${esc(o.orderNumber || "—")}</code></td>
                 <td>
@@ -150,7 +150,7 @@ export const renderLabOrdersTable = (orders = []) => {
                 </td>
               </tr>
             `;
-          }).join("")}
+  }).join("")}
         </tbody>
       </table>
     </div>
@@ -182,7 +182,7 @@ const _buildActionButtons = (o) => {
 
 // ─── Bind ─────────────────────────────────────────────────────────────────────
 
-export const bindLabTechnicianDashboard = (orders = [], onRefresh = () => {}) => {
+export const bindLabTechnicianDashboard = (orders = [], onRefresh = () => { }) => {
   const tableWrapper = document.querySelector("[data-lab-table-wrapper]");
   const modalContainer = document.querySelector("[data-lab-modal-container]");
   const searchInput = document.querySelector("[data-lab-search]");
@@ -394,9 +394,9 @@ const openResultEntryModal = async (container, order, onRefresh) => {
 
           <div style="display:flex;flex-direction:column;gap:16px;" data-result-entries>
             ${(order.tests || []).map((t) => {
-              const existing = resultMap.get(String(t.testId || t._id));
-              const isVerified = existing?.status === "VERIFIED" || existing?.status === "RELEASED";
-              return `
+    const existing = resultMap.get(String(t.testId || t._id));
+    const isVerified = existing?.status === "VERIFIED" || existing?.status === "RELEASED";
+    return `
                 <div style="border:1px solid var(--border);border-radius:8px;padding:14px;" data-test-entry="${t.testId || t._id}">
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                     <div>
@@ -448,7 +448,7 @@ const openResultEntryModal = async (container, order, onRefresh) => {
                   `}
                 </div>
               `;
-            }).join("")}
+  }).join("")}
           </div>
         </div>
         <div class="lab-modal-footer">
@@ -553,10 +553,10 @@ const openVerifyModal = async (container, order, onRefresh) => {
               </thead>
               <tbody>
                 ${results.map((r) => {
-                  const testName = (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
-                  const canVerify = r.status === "ENTERED";
-                  const canRelease = r.status === "VERIFIED";
-                  return `
+    const testName = (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
+    const canVerify = r.status === "ENTERED";
+    const canRelease = r.status === "VERIFIED";
+    return `
                     <tr>
                       <td class="lab-col-wrap"><strong>${esc(testName)}</strong></td>
                       <td><strong>${esc(r.value)}</strong></td>
@@ -571,7 +571,7 @@ const openVerifyModal = async (container, order, onRefresh) => {
                       </td>
                     </tr>
                   `;
-                }).join("")}
+  }).join("")}
               </tbody>
             </table>
           </div>
@@ -678,8 +678,8 @@ const openViewResultsModal = async (container, order) => {
               </thead>
               <tbody>
                 ${results.length ? results.map((r) => {
-                  const testName = (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
-                  return `
+    const testName = (order.tests || []).find((t) => String(t.testId) === String(r.testId))?.name || "—";
+    return `
                     <tr>
                       <td class="lab-col-wrap"><strong>${esc(testName)}</strong></td>
                       <td><strong>${esc(r.value)}</strong></td>
@@ -691,7 +691,7 @@ const openViewResultsModal = async (container, order) => {
                       <td>${statusBadge(r.status)}</td>
                     </tr>
                   `;
-                }).join("") : '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--muted);">No results entered yet.</td></tr>'}
+  }).join("") : '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--muted);">No results entered yet.</td></tr>'}
               </tbody>
             </table>
           </div>

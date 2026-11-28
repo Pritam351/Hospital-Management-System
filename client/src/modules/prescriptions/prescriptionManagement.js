@@ -15,8 +15,8 @@ export const renderPrescriptionsView = (prescriptions = [], role = "DOCTOR") => 
     </section>
 
     <section class="data-panel">
-      <div class="admin-toolbar" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;">
-        <div class="table-search" style="margin-bottom:0;flex:1;min-width:260px;">
+      <div class="admin-toolbar">
+        <div class="table-search" style="margin-bottom:0;">
           <input type="search" placeholder="Search by prescription number, patient or medicine..." data-rx-search />
         </div>
         <div class="admin-filters">
@@ -67,15 +67,15 @@ export const renderPrescriptionsTable = (prescriptions = [], role = "DOCTOR") =>
         </thead>
         <tbody>
           ${prescriptions
-            .map((rx) => {
-              const p = rx.patientId || {};
-              const pName = `${p.firstName || ""} ${p.lastName || ""}`.trim() || "Patient";
-              const d = rx.doctorId || {};
-              const dName = d.userId?.name || "Doctor";
-              const itemCount = (rx.items || []).length;
-              const dateStr = rx.createdAt ? new Date(rx.createdAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "—";
+      .map((rx) => {
+        const p = rx.patientId || {};
+        const pName = `${p.firstName || ""} ${p.lastName || ""}`.trim() || "Patient";
+        const d = rx.doctorId || {};
+        const dName = d.userId?.name || "Doctor";
+        const itemCount = (rx.items || []).length;
+        const dateStr = rx.createdAt ? new Date(rx.createdAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "—";
 
-              return `
+        return `
                 <tr data-rx-row="${rx._id}">
                   <td><code>${esc(rx.prescriptionNumber || "—")}</code></td>
                   <td>${dateStr}</td>
@@ -90,24 +90,23 @@ export const renderPrescriptionsTable = (prescriptions = [], role = "DOCTOR") =>
                   <td style="text-align:right;">
                     <div style="display:inline-flex;gap:6px;justify-content:flex-end;">
                       <button type="button" class="admin-action-btn" data-action="print-rx" data-id="${rx._id}" title="Print or view printable prescription">🖨 Print</button>
-                      ${
-                        role === "DOCTOR" && rx.status === "DRAFT"
-                          ? `<button type="button" class="admin-action-btn" data-action="sign-rx" data-id="${rx._id}" style="color:#25835A;border-color:#25835A;">Sign</button>`
-                          : ""
-                      }
+                      ${role === "DOCTOR" && rx.status === "DRAFT"
+            ? `<button type="button" class="admin-action-btn" data-action="sign-rx" data-id="${rx._id}" style="color:#25835A;border-color:#25835A;">Sign</button>`
+            : ""
+          }
                     </div>
                   </td>
                 </tr>
               `;
-            })
-            .join("")}
+      })
+      .join("")}
         </tbody>
       </table>
     </div>
   `;
 };
 
-export const bindPrescriptionsView = (prescriptions = [], role = "DOCTOR", onRefresh = () => {}) => {
+export const bindPrescriptionsView = (prescriptions = [], role = "DOCTOR", onRefresh = () => { }) => {
   let currentFilter = "ALL";
   let currentSearch = "";
 
@@ -209,9 +208,9 @@ export const openPrescriptionPrintModal = (prescription, patient = {}) => {
   modal.style.zIndex = "1200";
 
   modal.innerHTML = `
-    <div class="modal-card rx-print-container" style="max-width:760px;width:95vw;padding:0;overflow:hidden;background:#fff;border-radius:8px;">
+    <div class="modal-card rx-print-container" style="max-width:760px;width:95vw;max-height:92vh;overflow-y:auto;padding:0;background:#fff;border-radius:8px;">
       <!-- Screen Toolbar (hidden in print) -->
-      <div class="no-print" style="padding:12px 18px;background:var(--secondary-surface,#F0F4F6);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+      <div class="no-print" style="padding:12px 18px;background:var(--secondary-surface,#F0F4F6);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
         <div>
           <strong style="color:var(--text-primary);font-size:14px;">Printable Clinical Prescription</strong>
           <span style="font-size:12px;color:var(--muted);margin-left:8px;">(${esc(prescription.prescriptionNumber || "")})</span>
@@ -223,9 +222,9 @@ export const openPrescriptionPrintModal = (prescription, patient = {}) => {
       </div>
 
       <!-- Printable Sheet -->
-      <div class="printable-prescription-sheet" style="padding:32px 36px;font-family:'Inter',system-ui,sans-serif;color:#172C3A;background:#fff;">
+      <div class="printable-prescription-sheet" style="padding:20px;font-family:'Inter',system-ui,sans-serif;color:#172C3A;background:#fff;">
         <!-- Header -->
-        <header style="border-bottom:2px solid #164E63;padding-bottom:16px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-start;">
+        <header style="border-bottom:2px solid #164E63;padding-bottom:16px;margin-bottom:20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;">
           <div>
             <h2 style="margin:0;font-size:20px;color:#164E63;letter-spacing:-0.02em;font-weight:700;">${esc(hospName)}</h2>
             <p style="margin:3px 0 0;font-size:12px;color:#667785;">${esc(hospAddress)} • Tel: ${esc(hospPhone)}</p>
@@ -260,7 +259,8 @@ export const openPrescriptionPrintModal = (prescription, patient = {}) => {
         <div style="font-size:26px;font-family:serif;font-weight:bold;color:#164E63;margin-bottom:12px;">℞</div>
 
         <!-- Medicines Table -->
-        <table style="width:100%;border-collapse:collapse;margin-bottom:24px;font-size:13px;">
+        <div class="table-scroll" style="margin-bottom:24px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>
             <tr style="border-bottom:1.5px solid #164E63;background:#EAF3F6;text-align:left;">
               <th style="padding:8px 10px;color:#164E63;">#</th>
@@ -275,8 +275,8 @@ export const openPrescriptionPrintModal = (prescription, patient = {}) => {
           </thead>
           <tbody>
             ${items
-              .map(
-                (item, idx) => `
+      .map(
+        (item, idx) => `
               <tr style="border-bottom:1px solid #DCE4EA;">
                 <td style="padding:10px 10px;color:#8998A5;">${idx + 1}</td>
                 <td style="padding:10px 10px;">
@@ -291,25 +291,25 @@ export const openPrescriptionPrintModal = (prescription, patient = {}) => {
                 <td style="padding:10px 10px;color:#667785;font-style:italic;">${esc(item.instructions || "After meals")}</td>
               </tr>
             `
-              )
-              .join("")}
+      )
+      .join("")}
           </tbody>
         </table>
+        </div>
 
         <!-- Advice & General Notes -->
-        ${
-          prescription.notes
-            ? `
+        ${prescription.notes
+      ? `
           <div style="background:#F5F8FA;border-left:3px solid #164E63;padding:10px 14px;margin-bottom:32px;font-size:12px;border-radius:0 4px 4px 0;">
             <strong style="color:#164E63;display:block;margin-bottom:2px;">Physician Advice / Instructions:</strong>
             <p style="margin:0;color:#667785;">${esc(prescription.notes)}</p>
           </div>
         `
-            : ""
-        }
+      : ""
+    }
 
         <!-- Footer & Signatures -->
-        <footer style="margin-top:40px;display:flex;justify-content:space-between;align-items:flex-end;padding-top:16px;">
+        <footer style="margin-top:40px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;padding-top:16px;">
           <div style="font-size:11px;color:#8998A5;max-width:320px;">
             <p style="margin:0;">• Valid for 30 days from issue date unless specified otherwise.</p>
             <p style="margin:2px 0 0;">• Generated through MEDCORE HMS Clinical System.</p>

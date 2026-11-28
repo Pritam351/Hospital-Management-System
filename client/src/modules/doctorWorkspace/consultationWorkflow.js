@@ -6,7 +6,7 @@ import { openPrescriptionPrintModal } from "../prescriptions/prescriptionManagem
 const esc = (val = "") =>
   String(val ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-export const openConsultationModal = async (container, encounter, appointment, onComplete = () => {}, isReadOnly = false) => {
+export const openConsultationModal = async (container, encounter, appointment, onComplete = () => { }, isReadOnly = false) => {
   container.innerHTML = `
     <div class="modal-backdrop" data-consult-backdrop>
       <div class="modal-card" style="max-width:960px;width:95vw;max-height:92vh;display:flex;flex-direction:column;padding:0;overflow:hidden;">
@@ -141,7 +141,7 @@ const renderConsultationContent = (
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
         <div>
           <span style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;">Patient Information</span>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px;">
             <strong style="font-size:16px;color:var(--text-primary);">${esc(pName)}</strong>
             <code>MRN: ${esc(patient.mrn || "—")}</code>
             <span style="font-size:12px;background:#fff;border:1px solid var(--border);padding:2px 6px;border-radius:4px;">${esc(patient.gender || "—")}</span>
@@ -157,7 +157,7 @@ const renderConsultationContent = (
     </div>
 
     <!-- Navigation Tabs for Consultation Flow -->
-    <div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:18px;" data-consult-tabs>
+    <div class="tab-scroll" style="border-bottom:2px solid var(--border);margin-bottom:18px;" data-consult-tabs>
       <button type="button" class="tab-btn active" data-tab="tab-clinical" style="padding:8px 16px;border:none;background:transparent;border-bottom:2px solid var(--primary);font-weight:600;color:var(--primary);cursor:pointer;">1. History & Complaints</button>
       <button type="button" class="tab-btn" data-tab="tab-vitals" style="padding:8px 16px;border:none;background:transparent;font-weight:600;color:var(--muted);cursor:pointer;">2. Vital Signs</button>
       <button type="button" class="tab-btn" data-tab="tab-emr" style="padding:8px 16px;border:none;background:transparent;font-weight:600;color:var(--muted);cursor:pointer;">3. Diagnosis & Plan</button>
@@ -167,7 +167,7 @@ const renderConsultationContent = (
 
     <!-- TAB 1: Clinical History & Complaints -->
     <div id="tab-clinical" class="consult-tab-content">
-      <form data-form-clinical class="admin-form" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <form data-form-clinical class="admin-form">
         <div style="grid-column:1 / -1;">
           <label class="admin-field">
             <span>Chief Complaint *</span>
@@ -198,13 +198,12 @@ const renderConsultationContent = (
             <textarea name="examinationNotes" rows="3" ${isSigned ? "disabled" : ""} placeholder="General appearance, chest examination, abdomen, ENT, etc.">${esc(encounter.examinationNotes || "")}</textarea>
           </label>
         </div>
-        ${
-          !isSigned
-            ? `<div style="grid-column:1 / -1;display:flex;justify-content:flex-end;">
+        ${!isSigned
+      ? `<div style="grid-column:1 / -1;display:flex;justify-content:flex-end;">
                 <button type="submit" class="admin-button primary" data-save-clinical-btn>Save History & Complaints</button>
               </div>`
-            : ""
-        }
+      : ""
+    }
       </form>
     </div>
 
@@ -247,11 +246,10 @@ const renderConsultationContent = (
           <div style="font-size:13px;color:var(--text-secondary);">
             <strong>Calculated BMI:</strong> <span data-calculated-bmi style="font-weight:700;color:var(--text-primary);margin-left:4px;">—</span>
           </div>
-          ${
-            !isSigned
-              ? `<button type="submit" class="admin-button primary" data-save-vitals-btn>Save Vital Signs</button>`
-              : ""
-          }
+          ${!isSigned
+      ? `<button type="submit" class="admin-button primary" data-save-vitals-btn>Save Vital Signs</button>`
+      : ""
+    }
         </div>
       </form>
     </div>
@@ -294,7 +292,7 @@ const renderConsultationContent = (
           </label>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="resp-grid-2">
           <div>
             <label class="admin-field">
               <span>Observations</span>
@@ -309,17 +307,16 @@ const renderConsultationContent = (
           </div>
         </div>
 
-        ${
-          !isSigned
-            ? `<div style="display:flex;justify-content:flex-end;gap:10px;">
+        ${!isSigned
+      ? `<div style="display:flex;justify-content:flex-end;gap:10px;">
                 <button type="submit" class="admin-button primary" data-save-emr-btn>Save Diagnosis & Plan</button>
               </div>`
-            : medicalRecord?.status === "SIGNED"
-            ? `<div style="padding:12px;background:#EAF5EF;border:1px solid #25835A;border-radius:6px;color:#25835A;font-size:13px;display:flex;align-items:center;gap:8px;">
+      : medicalRecord?.status === "SIGNED"
+        ? `<div style="padding:12px;background:#EAF5EF;border:1px solid #25835A;border-radius:6px;color:#25835A;font-size:13px;display:flex;align-items:center;gap:8px;">
                 <span>✓ <strong>Medical record signed</strong> on ${medicalRecord.signedAt ? new Date(medicalRecord.signedAt).toLocaleString() : ""}.</span>
               </div>`
-            : ""
-        }
+        : ""
+    }
       </form>
     </div>
 
@@ -336,13 +333,12 @@ const renderConsultationContent = (
         </div>
       </div>
 
-      ${
-        !isSigned
-          ? `
+      ${!isSigned
+      ? `
           <!-- Medicine Add Toolbar -->
           <div style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:14px;margin-bottom:16px;">
             <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text-primary);">Add Medication</div>
-            <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 80px;gap:8px;align-items:end;">
+            <div class="resp-grid-rx">
               <label class="admin-field" style="margin:0;">
                 <span>Medicine (from Inventory)</span>
                 <input type="text" list="meds-datalist" data-rx-med-name placeholder="Search medicine name..." />
@@ -385,8 +381,8 @@ const renderConsultationContent = (
             </div>
           </div>
         `
-          : ""
-      }
+      : ""
+    }
 
       <!-- Prescribed Items Table -->
       <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:16px;">
@@ -405,11 +401,10 @@ const renderConsultationContent = (
             </tr>
           </thead>
           <tbody data-rx-items-body>
-            ${
-              rxItems.length
-                ? rxItems
-                    .map(
-                      (item, i) => `
+            ${rxItems.length
+      ? rxItems
+        .map(
+          (item, i) => `
                 <tr data-rx-row="${i}">
                   <td><strong>${esc(item.medicineName)}</strong></td>
                   <td>${esc(item.strength || "—")}</td>
@@ -419,17 +414,16 @@ const renderConsultationContent = (
                   <td>${esc(item.route || "ORAL")}</td>
                   <td>${item.quantity || 1}</td>
                   <td>${esc(item.instructions || "After meals")}</td>
-                  ${
-                    !isSigned
-                      ? `<td style="text-align:right;"><button type="button" class="admin-action-btn" data-delete-rx-item="${i}" style="color:var(--error,#D14343);border:none;background:transparent;cursor:pointer;">✕</button></td>`
-                      : ""
-                  }
+                  ${!isSigned
+              ? `<td style="text-align:right;"><button type="button" class="admin-action-btn" data-delete-rx-item="${i}" style="color:var(--error,#D14343);border:none;background:transparent;cursor:pointer;">✕</button></td>`
+              : ""
+            }
                 </tr>
               `
-                    )
-                    .join("")
-                : `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted);">No medicines added to this prescription yet.</td></tr>`
-            }
+        )
+        .join("")
+      : `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted);">No medicines added to this prescription yet.</td></tr>`
+    }
           </tbody>
         </table>
       </div>
@@ -439,13 +433,12 @@ const renderConsultationContent = (
         <textarea data-rx-notes rows="2" ${isSigned ? "disabled" : ""} placeholder="General lifestyle or dietary advice for patient...">${esc(prescription?.notes || "")}</textarea>
       </label>
 
-      ${
-        !isSigned
-          ? `<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+      ${!isSigned
+      ? `<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
               <button type="button" class="admin-button primary" data-save-rx-btn>Save Prescription</button>
             </div>`
-          : ""
-      }
+      : ""
+    }
     </div>
 
     <!-- TAB 5: Laboratory Orders -->
@@ -457,9 +450,8 @@ const renderConsultationContent = (
         </div>
       </div>
 
-      ${
-        !isSigned && availableTests.length
-          ? `
+      ${!isSigned && availableTests.length
+      ? `
           <div style="background:var(--secondary-surface,#F0F4F6);border:1px solid var(--border);border-radius:6px;padding:16px;margin-bottom:18px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
               <strong style="font-size:13px;color:var(--text-primary);">Order New Laboratory Investigation</strong>
@@ -486,10 +478,10 @@ const renderConsultationContent = (
             </div>
           </div>
         `
-          : !availableTests.length && !isSigned
-          ? `<p style="color:var(--muted);font-size:13px;">No active laboratory tests configured in this hospital tenant.</p>`
-          : ""
-      }
+      : !availableTests.length && !isSigned
+        ? `<p style="color:var(--muted);font-size:13px;">No active laboratory tests configured in this hospital tenant.</p>`
+        : ""
+    }
 
       <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;">
         <table class="data-table" style="margin:0;">
@@ -515,18 +507,17 @@ const renderConsultationContent = (
         <button type="button" class="admin-button secondary" data-btn-back>Back to Dashboard</button>
       </div>
       <div style="display:flex;gap:10px;">
-        ${
-          !isSigned
-            ? `
+        ${!isSigned
+      ? `
             <button type="button" class="admin-button secondary" data-save-draft-btn title="Save clinical encounter as draft">Save Draft</button>
             <button type="button" class="admin-button" style="background:#25835A;color:#fff;border-color:#25835A;" data-finalise-consult-btn title="Sign medical record and mark consultation as completed">✓ Sign & Finalise Consultation</button>
           `
-            : `
+      : `
             <span style="color:#25835A;font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;">
               ✓ Consultation Finalised
             </span>
           `
-        }
+    }
       </div>
     </div>
   `;
@@ -733,10 +724,9 @@ const bindConsultationEvents = (
           <td>${esc(item.route || "ORAL")}</td>
           <td>${item.quantity || 1}</td>
           <td>${esc(item.instructions || "After meals")}</td>
-          ${
-            !isSigned
-              ? `<td style="text-align:right;"><button type="button" class="admin-action-btn" data-delete-rx-item="${i}" style="color:var(--error,#D14343);border:none;background:transparent;cursor:pointer;">✕</button></td>`
-              : ""
+          ${!isSigned
+            ? `<td style="text-align:right;"><button type="button" class="admin-action-btn" data-delete-rx-item="${i}" style="color:var(--error,#D14343);border:none;background:transparent;cursor:pointer;">✕</button></td>`
+            : ""
           }
         </tr>
       `
@@ -954,7 +944,7 @@ const bindConsultationEvents = (
       // 3. Mark appointment completed
       const apptId = appointment._id || encounter.appointmentId?._id || encounter.appointmentId;
       if (apptId) {
-        await api.patch(`/appointments/${apptId}/status`, { status: "COMPLETED" }).catch(() => {});
+        await api.patch(`/appointments/${apptId}/status`, { status: "COMPLETED" }).catch(() => { });
       }
 
       showToast("Consultation signed and finalised successfully", "success");
