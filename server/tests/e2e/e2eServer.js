@@ -13,49 +13,126 @@ const [
   { default: Hospital },
   { default: User },
   { default: Patient },
+  { default: DoctorProfile },
+  { default: DoctorSchedule },
 ] = await Promise.all([
   import("../../src/app.js"),
   import("../../src/config/env.js"),
   import("../../src/modules/hospitals/hospitalModel.js"),
   import("../../src/modules/users/userModel.js"),
   import("../../src/modules/patients/patientModel.js"),
+  import("../../src/modules/doctors/doctorProfileModel.js"),
+  import("../../src/modules/schedules/doctorScheduleModel.js"),
 ]);
 
 const E2E_DB_NAME = "medcore_hms_e2e_test";
 const E2E_PASSWORD = "E2eTestPass#2026!";
 
+export const E2E_IDS = {
+  hospitalAId: "650000000000000000000001",
+  hospitalBId: "650000000000000000000002",
+  patientAId: "650000000000000000000101",
+  patientBId: "650000000000000000000102",
+};
+
+const assertE2EDatabase = () => {
+  const currentName = mongoose.connection?.name;
+  const dbName = mongoose.connection?.db?.databaseName;
+  if (currentName !== E2E_DB_NAME || (dbName && dbName !== E2E_DB_NAME)) {
+    throw new Error(
+      `SAFETY ABORT: Refusing to operate on non-E2E database (connection="${currentName}", db="${dbName}")`
+    );
+  }
+};
+
 const seedE2EData = async () => {
+  assertE2EDatabase();
   await mongoose.connection.dropDatabase();
 
-  const hospital = await Hospital.create({
-    name: "MedCore E2E Test Hospital",
-    code: "E2EH01",
-    email: "contact@e2eh01.medcore.test",
-    phone: "9000000001",
-    status: "VERIFIED",
-    isActive: true,
-    address: {
-      city: "Kolkata",
-      state: "West Bengal",
-      country: "India",
+  const [hospitalA, hospitalB] = await Hospital.create([
+    {
+      _id: new mongoose.Types.ObjectId(E2E_IDS.hospitalAId),
+      name: "MedCore E2E Hospital A",
+      code: "E2EH01",
+      email: "contact@e2eh01.medcore.test",
+      phone: "9000000001",
+      status: "VERIFIED",
+      isActive: true,
+      address: { city: "Kolkata", state: "West Bengal", country: "India" },
     },
-  });
+    {
+      _id: new mongoose.Types.ObjectId(E2E_IDS.hospitalBId),
+      name: "MedCore E2E Hospital B",
+      code: "E2EH02",
+      email: "contact@e2eh02.medcore.test",
+      phone: "9000000009",
+      status: "VERIFIED",
+      isActive: true,
+      address: { city: "Mumbai", state: "Maharashtra", country: "India" },
+    },
+  ]);
 
   const passwordHash = await bcrypt.hash(E2E_PASSWORD, 10);
 
   await User.create({
-    hospitalId: hospital._id,
-    name: "E2E Hospital Admin",
-    email: "e2e.admin@medcore.test",
+    hospitalId: null,
+    name: "E2E Super Admin",
+    email: "e2e.superadmin@medcore.test",
     password: passwordHash,
-    phone: "9000000002",
-    role: "HOSPITAL_ADMIN",
+    phone: "9000000000",
+    role: "SUPER_ADMIN",
     isActive: true,
     isEmailVerified: true,
   });
 
+  const staffRoles = [
+    { role: "HOSPITAL_ADMIN", name: "E2E Hospital Admin", email: "e2e.admin@medcore.test", phone: "9000000002" },
+    { role: "DOCTOR", name: "Dr. E2E Physician", email: "e2e.doctor@medcore.test", phone: "9000000004" },
+    { role: "NURSE", name: "E2E Nurse", email: "e2e.nurse@medcore.test", phone: "9000000005" },
+    { role: "RECEPTIONIST", name: "E2E Receptionist", email: "e2e.reception@medcore.test", phone: "9000000006" },
+    { role: "LAB_TECHNICIAN", name: "E2E Lab Tech", email: "e2e.lab@medcore.test", phone: "9000000007" },
+    { role: "PHARMACIST", name: "E2E Pharmacist", email: "e2e.pharmacist@medcore.test", phone: "9000000008" },
+    { role: "ACCOUNTANT", name: "E2E Accountant", email: "e2e.accountant@medcore.test", phone: "9000000010" },
+  ];
+
+  const createdStaff = await User.create(
+    staffRoles.map((u) => ({
+      hospitalId: hospitalA._id,
+      name: u.name,
+      email: u.email,
+      password: passwordHash,
+      phone: u.phone,
+      role: u.role,
+      isActive: true,
+      isEmailVerified: true,
+    }))
+  );
+
+  const doctorUser = createdStaff.find((u) => u.role === "DOCTOR");
+  const doctorProfile = await DoctorProfile.create({
+    hospitalId: hospitalA._id,
+    userId: doctorUser._id,
+    registrationNumber: "WBMC-E2E-1001",
+    specialisation: "General Medicine",
+    approvalStatus: "APPROVED",
+    isActive: true,
+  });
+
+  await DoctorSchedule.create({
+    hospitalId: hospitalA._id,
+    doctorId: doctorProfile._id,
+    isActive: true,
+    weekly: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      day,
+      start: "09:00",
+      end: "21:00",
+      slotDuration: 20,
+      breaks: [],
+    })),
+  });
+
   const patientUser = await User.create({
-    hospitalId: hospital._id,
+    hospitalId: hospitalA._id,
     name: "E2E Patient User",
     email: "e2e.patient@medcore.test",
     password: passwordHash,
@@ -65,17 +142,31 @@ const seedE2EData = async () => {
     isEmailVerified: true,
   });
 
-  await Patient.create({
-    hospitalId: hospital._id,
-    userId: patientUser._id,
-    mrn: "MRN-E2E-0001",
-    firstName: "E2E",
-    lastName: "Patient",
-    phone: "9000000003",
-    email: "e2e.patient@medcore.test",
-    gender: "OTHER",
-    isActive: true,
-  });
+  await Patient.create([
+    {
+      _id: new mongoose.Types.ObjectId(E2E_IDS.patientAId),
+      hospitalId: hospitalA._id,
+      userId: patientUser._id,
+      mrn: "MRN-E2E-0001",
+      firstName: "E2E",
+      lastName: "PatientA",
+      phone: "9000000003",
+      email: "e2e.patient@medcore.test",
+      gender: "OTHER",
+      isActive: true,
+    },
+    {
+      _id: new mongoose.Types.ObjectId(E2E_IDS.patientBId),
+      hospitalId: hospitalB._id,
+      mrn: "MRN-E2EB-0001",
+      firstName: "Isolated",
+      lastName: "PatientB",
+      phone: "9000000099",
+      email: "isolated.patientb@medcore.test",
+      gender: "FEMALE",
+      isActive: true,
+    },
+  ]);
 };
 
 let server;
@@ -87,10 +178,7 @@ const start = async () => {
     serverSelectionTimeoutMS: 10000,
   });
 
-  if (mongoose.connection.name !== E2E_DB_NAME) {
-    throw new Error(`Refusing to run E2E server against non-test DB: ${mongoose.connection.name}`);
-  }
-
+  assertE2EDatabase();
   await seedE2EData();
 
   const port = Number(process.env.E2E_PORT || 5055);
@@ -104,7 +192,8 @@ const shutdown = async () => {
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
-    if (mongoose.connection.readyState === 1 && mongoose.connection.name === E2E_DB_NAME) {
+    if (mongoose.connection.readyState === 1) {
+      assertE2EDatabase();
       await mongoose.connection.dropDatabase();
     }
     await mongoose.disconnect();

@@ -941,10 +941,21 @@ const bindConsultationEvents = (
       // 2. Mark encounter completed
       await api.patch(`/encounters/${encounter._id}`, { status: "COMPLETED" });
 
-      // 3. Mark appointment completed
+      // 3. Ensure appointment is marked completed (encounter update normally transitions IN_PROGRESS -> COMPLETED)
       const apptId = appointment._id || encounter.appointmentId?._id || encounter.appointmentId;
       if (apptId) {
-        await api.patch(`/appointments/${apptId}/status`, { status: "COMPLETED" }).catch(() => { });
+        try {
+          const apptRes = await api.get(`/appointments/${apptId}`);
+          if (apptRes.appointment?.status !== "COMPLETED") {
+            await api.patch(`/appointments/${apptId}/status`, { status: "COMPLETED" });
+          }
+        } catch (apptErr) {
+          showToast(
+            `Consultation signed, but appointment could not be marked completed: ${apptErr.message || "Unexpected error"}`,
+            "error"
+          );
+          return;
+        }
       }
 
       showToast("Consultation signed and finalised successfully", "success");

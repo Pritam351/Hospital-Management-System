@@ -36,7 +36,7 @@ export const listServices = async (req, res, next) => {
 export const updateService = async (req, res, next) => {
   try {
     const service = await Service.findOneAndUpdate(scope(req, { _id: req.params.id }), req.body, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     });
     if (!service) {
@@ -212,7 +212,7 @@ export const pay = async (req, res, next) => {
         outstandingBalance: { $gte: req.body.amount },
       }),
       { $inc: { paidAmount: req.body.amount, outstandingBalance: -req.body.amount } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!invoice) {
       throw httpError(409, "Invoice is unavailable or payment exceeds outstanding balance");

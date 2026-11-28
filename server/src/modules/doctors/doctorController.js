@@ -192,7 +192,7 @@ export const updateDoctor = async (req, res, next) => {
     const doctor = await DoctorProfile.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!doctor) {
       throw httpError(404, "Doctor profile not found");
@@ -223,7 +223,7 @@ export const setDoctorStatus = async (req, res, next) => {
     const doctor = await DoctorProfile.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       update,
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!doctor) {
       throw httpError(404, "Doctor profile not found");

@@ -15,7 +15,7 @@ const nextMrn = async (hospitalId) => {
   const counter = await PatientCounter.findOneAndUpdate(
     { hospitalId },
     { $inc: { sequence: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
   return `MRN-${String(counter.sequence).padStart(7, "0")}`;
 };
@@ -184,7 +184,7 @@ export const updatePatient = async (req, res, next) => {
     const patient = await Patient.findOneAndUpdate(
       patientFilter(req, { _id: req.params.id }),
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!patient) {
       throw httpError(404, "Patient not found");
@@ -289,7 +289,7 @@ export const updatePatientMe = async (req, res, next) => {
     const patient = await Patient.findOneAndUpdate(
       { userId: req.user._id, hospitalId: req.user.hospitalId },
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!patient) {
       throw httpError(404, "Patient record not found for this account");

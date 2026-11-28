@@ -177,7 +177,7 @@ export const updateSchedule = async (req, res, next) => {
     const schedule = await DoctorSchedule.findOneAndUpdate(
       scope(req, { _id: req.params.scheduleId, doctorId: req.params.doctorId }),
       updatePayload,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!schedule) {
@@ -203,7 +203,7 @@ export const deleteSchedule = async (req, res, next) => {
     const schedule = await DoctorSchedule.findOneAndUpdate(
       scope(req, { _id: req.params.scheduleId, doctorId: req.params.doctorId }),
       { isActive: false },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!schedule) {
       throw httpError(404, "Schedule not found");

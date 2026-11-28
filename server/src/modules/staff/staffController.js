@@ -86,7 +86,7 @@ export const updateStaff = async (req, res, next) => {
     const staff = await StaffProfile.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!staff) {
       throw httpError(404, "Staff profile not found");
@@ -110,7 +110,7 @@ export const setStaffActive = async (req, res, next) => {
     const staff = await StaffProfile.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       { isActive: req.body.isActive },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!staff) {
       throw httpError(404, "Staff profile not found");

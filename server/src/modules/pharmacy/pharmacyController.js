@@ -48,7 +48,7 @@ export const getMedicine = async (req, res, next) => {
 export const updateMedicine = async (req, res, next) => {
   try {
     const medicine = await Medicine.findOneAndUpdate(scope(req, { _id: req.params.id }), req.body, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     });
     if (!medicine) {
@@ -142,7 +142,7 @@ export const adjustStock = async (req, res, next) => {
         availableQuantity: { $gte: Math.max(-req.body.quantity, 0) },
       }),
       { $inc: { availableQuantity: req.body.quantity } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!batch) {
       throw httpError(409, "Stock adjustment would make inventory negative");

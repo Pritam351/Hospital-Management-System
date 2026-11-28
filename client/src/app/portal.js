@@ -397,10 +397,13 @@ export const route = async () => {
         await loadSaOverview(saFilters);
         return true;
       }
-      document.querySelector(".admin-main").innerHTML = await overview(user);
       if (user.role === "DOCTOR") {
         const res = await api.get("/appointments").catch(() => ({ appointments: [] }));
-        bindDoctorDashboard(res.appointments || [], user, () => route());
+        const appts = res.appointments || [];
+        document.querySelector(".admin-main").innerHTML = renderDoctorDashboard(appts, user);
+        bindDoctorDashboard(appts, user, () => route());
+      } else {
+        document.querySelector(".admin-main").innerHTML = await overview(user);
       }
       bindShell();
     } catch {

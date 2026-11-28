@@ -53,7 +53,7 @@ export const updateDepartment = async (req, res, next) => {
     const department = await Department.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!department) {
       throw httpError(404, "Department not found");
@@ -77,7 +77,7 @@ export const setDepartmentActive = async (req, res, next) => {
     const department = await Department.findOneAndUpdate(
       scope(req, { _id: req.params.id }),
       { isActive: req.body.isActive },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!department) {
       throw httpError(404, "Department not found");

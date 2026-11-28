@@ -160,7 +160,7 @@ const seed = async () => {
             isActive: med.isActive,
           },
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       );
 
       // Only create a batch if none exists for this medicine in this hospital

@@ -169,7 +169,7 @@ export const refreshUser = async (token, metadata = {}) => {
         replacedByTokenHash: newTokenHash,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!revokedSession) {

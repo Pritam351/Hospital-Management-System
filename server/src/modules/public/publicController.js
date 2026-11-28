@@ -275,7 +275,7 @@ const nextMrn = async (hospitalId) => {
   const counter = await PatientCounter.findOneAndUpdate(
     { hospitalId },
     { $inc: { sequence: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
   return `MRN-${String(counter.sequence).padStart(7, "0")}`;
 };
