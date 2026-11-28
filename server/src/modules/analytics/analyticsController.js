@@ -621,3 +621,548 @@ export const getFinancialOverview = async (req, res, next) => {
     next(error);
   }
 };
+
+const resolveScopedHospitalId = (req) => {
+  if (!req.user?.hospitalId) {
+    throw httpError(403, "Hospital access is not assigned to this user");
+  }
+  const assignedId = String(req.user.hospitalId);
+  const requestedQueryId = req.query?.hospitalId ? String(req.query.hospitalId).trim() : "";
+  const requestedBodyId = req.body?.hospitalId ? String(req.body.hospitalId).trim() : "";
+  if (
+    (requestedQueryId && requestedQueryId !== assignedId) ||
+    (requestedBodyId && requestedBodyId !== assignedId)
+  ) {
+    throw httpError(403, "Cross-hospital analytics selection is not permitted");
+  }
+  if (!mongoose.Types.ObjectId.isValid(assignedId)) {
+    throw httpError(400, "Invalid assigned hospital ID");
+  }
+  return new mongoose.Types.ObjectId(assignedId);
+};
+
+export const getHospitalAnalytics = async (req, res, next) => {
+  try {
+    const hid = resolveScopedHospitalId(req);
+    const { todayStart, todayEnd, rangeStart, rangeEnd, monthKeys } = parseDateRange(req.query);
+
+    const [
+      hospital,
+      totalPatients,
+      monthlyPatientAgg,
+      apptTodayCount,
+      apptStatusAgg,
+      monthlyApptAgg,
+      departmentApptAgg,
+      doctorWorkloadAgg,
+      paymentTotalsAgg,
+      monthlyPaymentAgg,
+      paymentMethodAgg,
+      invoiceStatusAgg,
+    ] = await Promise.all([
+      Hospital.findById(hid).select("name code status isActive").lean(),
+      Patient.countDocuments({ hospitalId: hid }),
+      Patient.aggregate([
+        { $match: { hospitalId: hid, createdAt: { $gte: rangeStart, $lt: rangeEnd } } },
+        { $group: { _id: monthGroupExpr("$createdAt"), count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      Appointment.countDocuments({
+        hospitalId: hid,
+        startAt: { $gte: todayStart, $lt: todayEnd },
+        status: { $ne: "CANCELLED" },
+      }),
+      Appointment.aggregate([
+        { $match: { hospitalId: hid } },
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
+      Appointment.aggregate([
+        {
+          $match: {
+            hospitalId: hid,
+            startAt: { $gte: rangeStart, $lt: rangeEnd },
+            status: { $ne: "CANCELLED" },
+          },
+        },
+        {
+          $group: {
+            _id: monthGroupExpr("$startAt"),
+            total: { $sum: 1 },
+            completed: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0] } },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Appointment.aggregate([
+        {
+          $match: {
+            hospitalId: hid,
+            startAt: { $gte: rangeStart, $lt: rangeEnd },
+            status: { $ne: "CANCELLED" },
+          },
+        },
+        {
+          $lookup: {
+            from: "doctorprofiles",
+            localField: "doctorId",
+            foreignField: "_id",
+            as: "doctor",
+          },
+        },
+        { $unwind: { path: "$doctor", preserveNullAndEmptyArrays: false } },
+        { $unwind: { path: "$doctor.departmentIds", preserveNullAndEmptyArrays: false } },
+        {
+          $lookup: {
+            from: "departments",
+            localField: "doctor.departmentIds",
+            foreignField: "_id",
+            as: "department",
+          },
+        },
+        { $unwind: { path: "$department", preserveNullAndEmptyArrays: false } },
+        { $match: { "department.hospitalId": hid } },
+        {
+          $group: {
+            _id: { name: "$department.name", code: "$department.code" },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { count: -1 } },
+        { $limit: 12 },
+      ]),
+      Appointment.aggregate([
+        {
+          $match: {
+            hospitalId: hid,
+            startAt: { $gte: rangeStart, $lt: rangeEnd },
+            status: { $ne: "CANCELLED" },
+          },
+        },
+        {
+          $group: {
+            _id: "$doctorId",
+            total: { $sum: 1 },
+            completed: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0] } },
+          },
+        },
+        { $sort: { total: -1 } },
+        { $limit: 12 },
+        {
+          $lookup: {
+            from: "doctorprofiles",
+            localField: "_id",
+            foreignField: "_id",
+            as: "doctor",
+          },
+        },
+        { $unwind: { path: "$doctor", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "users",
+            localField: "doctor.userId",
+            foreignField: "_id",
+            as: "user",
+          },
+        },
+        { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            doctorId: "$_id",
+            name: { $ifNull: ["$user.name", "Doctor"] },
+            specialisation: { $ifNull: ["$doctor.specialisation", "General"] },
+            total: 1,
+            completed: 1,
+          },
+        },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $project: {
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            gross: { $sum: "$amount" },
+            refunded: { $sum: "$refunded" },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid, createdAt: { $gte: rangeStart, $lt: rangeEnd } } },
+        {
+          $project: {
+            createdAt: 1,
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: monthGroupExpr("$createdAt"),
+            gross: { $sum: "$amount" },
+            refunded: { $sum: "$refunded" },
+          },
+        },
+        {
+          $project: {
+            gross: 1,
+            refunded: 1,
+            net: { $max: [{ $subtract: ["$gross", "$refunded"] }, 0] },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $project: {
+            method: 1,
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: "$method",
+            count: { $sum: 1 },
+            grossAmount: { $sum: "$amount" },
+            refundedAmount: { $sum: "$refunded" },
+          },
+        },
+        {
+          $project: {
+            method: "$_id",
+            count: 1,
+            grossAmount: 1,
+            refundedAmount: 1,
+            netAmount: { $max: [{ $subtract: ["$grossAmount", "$refundedAmount"] }, 0] },
+          },
+        },
+        { $sort: { netAmount: -1 } },
+      ]),
+      Invoice.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            totalAmount: { $sum: "$total" },
+            paidAmount: { $sum: "$paidAmount" },
+            outstandingBalance: { $sum: "$outstandingBalance" },
+          },
+        },
+      ]),
+    ]);
+
+    const statusCountMap = new Map(apptStatusAgg.map((r) => [r._id, r.count]));
+    const totalAppointments = apptStatusAgg.reduce((sum, r) => sum + r.count, 0);
+    const payTotals = paymentTotalsAgg[0] || { gross: 0, refunded: 0, count: 0 };
+    const totalRevenue = Math.max((payTotals.gross || 0) - (payTotals.refunded || 0), 0);
+
+    const invMap = new Map(invoiceStatusAgg.map((r) => [r._id, r]));
+    const paidInvoices = invMap.get("PAID")?.count || 0;
+    const pendingInvoices =
+      (invMap.get("ISSUED")?.count || 0) + (invMap.get("PARTIALLY_PAID")?.count || 0);
+    const outstandingBalance =
+      (invMap.get("ISSUED")?.outstandingBalance || 0) +
+      (invMap.get("PARTIALLY_PAID")?.outstandingBalance || 0);
+
+    res.json({
+      success: true,
+      data: {
+        hospital: hospital || { _id: String(hid) },
+        kpis: {
+          totalPatients,
+          totalAppointments,
+          appointmentsToday: apptTodayCount,
+          totalRevenue,
+          totalGrossCollected: payTotals.gross || 0,
+          refundTotals: payTotals.refunded || 0,
+          paidInvoices,
+          pendingInvoices,
+          outstandingBalance,
+          bedOccupancyAvailable: false,
+          bedOccupancyNotice:
+            "Bed and ward occupancy analytics are unavailable because no Bed, Ward, or Admission models exist in MEDCORE HMS.",
+        },
+        charts: {
+          monthlyPatients: fillMonthlySeries(monthKeys, monthlyPatientAgg, (month, r) => ({
+            month,
+            count: r.count || 0,
+          })),
+          monthlyAppointments: fillMonthlySeries(monthKeys, monthlyApptAgg, (month, r) => ({
+            month,
+            total: r.total || 0,
+            completed: r.completed || 0,
+          })),
+          appointmentStatusBreakdown: apptStatusAgg.map((s) => ({
+            status: s._id,
+            count: s.count,
+          })),
+          appointmentStatusMap: Object.fromEntries(statusCountMap),
+          departmentAppointments: departmentApptAgg.map((d) => ({
+            department: d._id.name,
+            code: d._id.code,
+            count: d.count,
+          })),
+          doctorWorkload: doctorWorkloadAgg.map((d) => ({
+            doctorId: String(d.doctorId),
+            name: d.name,
+            specialisation: d.specialisation,
+            total: d.total,
+            completed: d.completed,
+          })),
+          monthlyRevenue: fillMonthlySeries(monthKeys, monthlyPaymentAgg, (month, r) => ({
+            month,
+            gross: r.gross || 0,
+            refunded: r.refunded || 0,
+            net: r.net || 0,
+          })),
+          paymentMethodBreakdown: paymentMethodAgg.map((m) => ({
+            method: m.method,
+            count: m.count,
+            grossAmount: m.grossAmount,
+            refundedAmount: m.refundedAmount,
+            netAmount: m.netAmount,
+          })),
+        },
+        invoiceSummary: {
+          paidInvoices,
+          pendingInvoices,
+          outstandingBalance,
+          byStatus: invoiceStatusAgg.map((r) => ({
+            status: r._id,
+            count: r.count,
+            totalAmount: r.totalAmount,
+            paidAmount: r.paidAmount,
+            outstandingBalance: r.outstandingBalance,
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAccountantAnalytics = async (req, res, next) => {
+  try {
+    const hid = resolveScopedHospitalId(req);
+    const { rangeStart, rangeEnd, monthKeys } = parseDateRange(req.query);
+
+    const [
+      invoiceSummaryAgg,
+      invoiceStatusAgg,
+      monthlyInvoiceAgg,
+      paymentTotalsAgg,
+      paymentStatusAgg,
+      paymentMethodAgg,
+      monthlyRevenueAgg,
+    ] = await Promise.all([
+      Invoice.aggregate([
+        { $match: { hospitalId: hid, status: { $ne: "CANCELLED" } } },
+        {
+          $group: {
+            _id: null,
+            totalBilledAmount: { $sum: "$total" },
+            invoiceCount: { $sum: 1 },
+          },
+        },
+      ]),
+      Invoice.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            totalAmount: { $sum: "$total" },
+            paidAmount: { $sum: "$paidAmount" },
+            outstandingBalance: { $sum: "$outstandingBalance" },
+          },
+        },
+      ]),
+      Invoice.aggregate([
+        {
+          $match: {
+            hospitalId: hid,
+            status: { $ne: "CANCELLED" },
+            createdAt: { $gte: rangeStart, $lt: rangeEnd },
+          },
+        },
+        {
+          $group: {
+            _id: monthGroupExpr("$createdAt"),
+            count: { $sum: 1 },
+            billedAmount: { $sum: "$total" },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $project: {
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            gross: { $sum: "$amount" },
+            refunded: { $sum: "$refunded" },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $project: {
+            status: 1,
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            grossAmount: { $sum: "$amount" },
+            refundedAmount: { $sum: "$refunded" },
+          },
+        },
+        {
+          $project: {
+            status: "$_id",
+            count: 1,
+            grossAmount: 1,
+            refundedAmount: 1,
+            netAmount: { $max: [{ $subtract: ["$grossAmount", "$refundedAmount"] }, 0] },
+          },
+        },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid } },
+        {
+          $project: {
+            method: 1,
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: "$method",
+            count: { $sum: 1 },
+            grossAmount: { $sum: "$amount" },
+            refundedAmount: { $sum: "$refunded" },
+          },
+        },
+        {
+          $project: {
+            method: "$_id",
+            count: 1,
+            grossAmount: 1,
+            refundedAmount: 1,
+            netAmount: { $max: [{ $subtract: ["$grossAmount", "$refundedAmount"] }, 0] },
+          },
+        },
+        { $sort: { netAmount: -1 } },
+      ]),
+      Payment.aggregate([
+        { $match: { hospitalId: hid, createdAt: { $gte: rangeStart, $lt: rangeEnd } } },
+        {
+          $project: {
+            createdAt: 1,
+            amount: 1,
+            refunded: { $ifNull: [{ $sum: "$refunds.amount" }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: monthGroupExpr("$createdAt"),
+            gross: { $sum: "$amount" },
+            refunded: { $sum: "$refunded" },
+          },
+        },
+        {
+          $project: {
+            gross: 1,
+            refunded: 1,
+            net: { $max: [{ $subtract: ["$gross", "$refunded"] }, 0] },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    const invTotals = invoiceSummaryAgg[0] || { totalBilledAmount: 0, invoiceCount: 0 };
+    const invByStatus = new Map(invoiceStatusAgg.map((r) => [r._id, r]));
+    const outstandingBalances =
+      (invByStatus.get("ISSUED")?.outstandingBalance || 0) +
+      (invByStatus.get("PARTIALLY_PAID")?.outstandingBalance || 0);
+
+    const payTotals = paymentTotalsAgg[0] || { gross: 0, refunded: 0, count: 0 };
+    const totalCollectedRevenue = Math.max((payTotals.gross || 0) - (payTotals.refunded || 0), 0);
+
+    res.json({
+      success: true,
+      data: {
+        summary: {
+          totalBilledAmount: invTotals.totalBilledAmount || 0,
+          invoiceCount: invTotals.invoiceCount || 0,
+          totalGrossCollected: payTotals.gross || 0,
+          refundTotals: payTotals.refunded || 0,
+          totalCollectedRevenue,
+          outstandingBalances,
+          paymentCount: payTotals.count || 0,
+          departmentRevenueAvailable: false,
+          departmentRevenueNotice:
+            "Department-wise revenue attribution is unavailable because Invoice and BillingService records do not store a single departmentId and DoctorProfile.departmentIds is many-to-many.",
+        },
+        charts: {
+          monthlyRevenueTrend: fillMonthlySeries(monthKeys, monthlyRevenueAgg, (month, r) => ({
+            month,
+            gross: r.gross || 0,
+            refunded: r.refunded || 0,
+            net: r.net || 0,
+          })),
+          monthlyInvoiceTrend: fillMonthlySeries(monthKeys, monthlyInvoiceAgg, (month, r) => ({
+            month,
+            count: r.count || 0,
+            billedAmount: r.billedAmount || 0,
+          })),
+          paymentMethodBreakdown: paymentMethodAgg.map((m) => ({
+            method: m.method,
+            count: m.count,
+            grossAmount: m.grossAmount,
+            refundedAmount: m.refundedAmount,
+            netAmount: m.netAmount,
+          })),
+          paymentStatusBreakdown: paymentStatusAgg.map((s) => ({
+            status: s.status,
+            count: s.count,
+            grossAmount: s.grossAmount,
+            refundedAmount: s.refundedAmount,
+            netAmount: s.netAmount,
+          })),
+          invoiceStatusBreakdown: invoiceStatusAgg.map((r) => ({
+            status: r._id,
+            count: r.count,
+            totalAmount: r.totalAmount,
+            paidAmount: r.paidAmount,
+            outstandingBalance: r.outstandingBalance,
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

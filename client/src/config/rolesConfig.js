@@ -15,7 +15,7 @@ const entries = {
   NURSE: [["overview", "Nursing"], ["appointments", "Appointments"], ["patients", "Patients"], ["encounters", "Encounters"], ["laboratory", "Laboratory"]],
   LAB_TECHNICIAN: [["overview", "Laboratory"], ["laboratory", "Laboratory"]],
   PHARMACIST: [["overview", "Pharmacy"], ["pharmacy", "Pharmacy"], ["prescriptions", "Prescriptions"]],
-  ACCOUNTANT: [["overview", "Billing"], ["billing", "Billing"], ["payments", "Payments"]],
+  ACCOUNTANT: [["overview", "Billing"], ["analytics", "Financial analytics"], ["billing", "Billing"], ["payments", "Payments"]],
   PATIENT: [
     ["overview", "My Health"],
     ["appointments", "My Appointments"],

@@ -49,6 +49,16 @@ import {
   bindFinancialOverview,
   fetchFinancialOverview,
 } from "../modules/superAdmin/financialOverview.js";
+import {
+  renderHospitalAnalyticsDashboard,
+  bindHospitalAnalyticsDashboard,
+  fetchHospitalAnalytics,
+} from "../modules/analytics/hospitalAnalytics.js";
+import {
+  renderAccountantAnalyticsDashboard,
+  bindAccountantAnalyticsDashboard,
+  fetchAccountantAnalytics,
+} from "../modules/analytics/accountantAnalytics.js";
 
 const app = document.querySelector("#app");
 const esc = (value = "") => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -395,6 +405,25 @@ export const route = async () => {
           bindShell();
         };
         await loadSaOverview(saFilters);
+        return true;
+      }
+      if (user.role === "HOSPITAL_ADMIN") {
+        let hospFilters = { months: "6", startDate: "", endDate: "" };
+        const loadHospOverview = async (nextFilters) => {
+          hospFilters = nextFilters;
+          const main = document.querySelector(".admin-main");
+          main.innerHTML = loader("Loading hospital analytics");
+          try {
+            const data = await fetchHospitalAnalytics(hospFilters);
+            main.innerHTML = renderHospitalAnalyticsDashboard(data, user, hospFilters);
+            bindHospitalAnalyticsDashboard(loadHospOverview);
+            bindShell();
+          } catch (err) {
+            main.innerHTML = `<section class="admin-state state-error"><h2>Hospital analytics unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+            main.querySelector("[data-retry]")?.addEventListener("click", () => loadHospOverview(hospFilters));
+          }
+        };
+        await loadHospOverview(hospFilters);
         return true;
       }
       if (user.role === "DOCTOR") {
@@ -785,6 +814,28 @@ export const route = async () => {
       document.querySelector(".admin-main").innerHTML = `<section class="admin-state state-error"><h2>Payments unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
       document.querySelector("[data-retry]")?.addEventListener("click", route);
     }
+    return true;
+  }
+
+  // 16. Financial Analytics — dedicated analytics workspace for ACCOUNTANT
+  if (section === "analytics" && user.role === "ACCOUNTANT") {
+    app.innerHTML = dashboardLayout(user, section, "Financial Analytics", loader("Loading financial analytics"));
+    bindShell();
+    let accFilters = { months: "6", startDate: "", endDate: "" };
+    const loadAccAnalytics = async (nextFilters) => {
+      accFilters = nextFilters;
+      const main = document.querySelector(".admin-main");
+      main.innerHTML = loader("Loading financial analytics");
+      try {
+        const data = await fetchAccountantAnalytics(accFilters);
+        main.innerHTML = renderAccountantAnalyticsDashboard(data, accFilters);
+        bindAccountantAnalyticsDashboard(loadAccAnalytics);
+      } catch (err) {
+        main.innerHTML = `<section class="admin-state state-error"><h2>Financial analytics unavailable</h2><p>${esc(err.message)}</p><button class="admin-button secondary" data-retry>Retry</button></section>`;
+        main.querySelector("[data-retry]")?.addEventListener("click", () => loadAccAnalytics(accFilters));
+      }
+    };
+    await loadAccAnalytics(accFilters);
     return true;
   }
 

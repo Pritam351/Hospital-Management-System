@@ -15,6 +15,9 @@ const [
   { default: Patient },
   { default: DoctorProfile },
   { default: DoctorSchedule },
+  { default: Department },
+  { default: Invoice },
+  { default: Payment },
 ] = await Promise.all([
   import("../../src/app.js"),
   import("../../src/config/env.js"),
@@ -23,6 +26,9 @@ const [
   import("../../src/modules/patients/patientModel.js"),
   import("../../src/modules/doctors/doctorProfileModel.js"),
   import("../../src/modules/schedules/doctorScheduleModel.js"),
+  import("../../src/modules/departments/departmentModel.js"),
+  import("../../src/modules/billing/invoiceModel.js"),
+  import("../../src/modules/billing/paymentModel.js"),
 ]);
 
 const E2E_DB_NAME = "medcore_hms_e2e_test";
@@ -86,13 +92,43 @@ const seedE2EData = async () => {
   });
 
   const staffRoles = [
-    { role: "HOSPITAL_ADMIN", name: "E2E Hospital Admin", email: "e2e.admin@medcore.test", phone: "9000000002" },
-    { role: "DOCTOR", name: "Dr. E2E Physician", email: "e2e.doctor@medcore.test", phone: "9000000004" },
+    {
+      role: "HOSPITAL_ADMIN",
+      name: "E2E Hospital Admin",
+      email: "e2e.admin@medcore.test",
+      phone: "9000000002",
+    },
+    {
+      role: "DOCTOR",
+      name: "Dr. E2E Physician",
+      email: "e2e.doctor@medcore.test",
+      phone: "9000000004",
+    },
     { role: "NURSE", name: "E2E Nurse", email: "e2e.nurse@medcore.test", phone: "9000000005" },
-    { role: "RECEPTIONIST", name: "E2E Receptionist", email: "e2e.reception@medcore.test", phone: "9000000006" },
-    { role: "LAB_TECHNICIAN", name: "E2E Lab Tech", email: "e2e.lab@medcore.test", phone: "9000000007" },
-    { role: "PHARMACIST", name: "E2E Pharmacist", email: "e2e.pharmacist@medcore.test", phone: "9000000008" },
-    { role: "ACCOUNTANT", name: "E2E Accountant", email: "e2e.accountant@medcore.test", phone: "9000000010" },
+    {
+      role: "RECEPTIONIST",
+      name: "E2E Receptionist",
+      email: "e2e.reception@medcore.test",
+      phone: "9000000006",
+    },
+    {
+      role: "LAB_TECHNICIAN",
+      name: "E2E Lab Tech",
+      email: "e2e.lab@medcore.test",
+      phone: "9000000007",
+    },
+    {
+      role: "PHARMACIST",
+      name: "E2E Pharmacist",
+      email: "e2e.pharmacist@medcore.test",
+      phone: "9000000008",
+    },
+    {
+      role: "ACCOUNTANT",
+      name: "E2E Accountant",
+      email: "e2e.accountant@medcore.test",
+      phone: "9000000010",
+    },
   ];
 
   const createdStaff = await User.create(
@@ -108,12 +144,20 @@ const seedE2EData = async () => {
     }))
   );
 
+  const deptA = await Department.create({
+    hospitalId: hospitalA._id,
+    name: "General Medicine",
+    code: "GMED",
+    isActive: true,
+  });
+
   const doctorUser = createdStaff.find((u) => u.role === "DOCTOR");
   const doctorProfile = await DoctorProfile.create({
     hospitalId: hospitalA._id,
     userId: doctorUser._id,
     registrationNumber: "WBMC-E2E-1001",
     specialisation: "General Medicine",
+    departmentIds: [deptA._id],
     approvalStatus: "APPROVED",
     isActive: true,
   });
@@ -165,6 +209,62 @@ const seedE2EData = async () => {
       email: "isolated.patientb@medcore.test",
       gender: "FEMALE",
       isActive: true,
+    },
+  ]);
+
+  const accountantUser = createdStaff.find((u) => u.role === "ACCOUNTANT");
+  const [invA, invB] = await Invoice.create([
+    {
+      hospitalId: hospitalA._id,
+      invoiceNumber: "INV-E2E-A1",
+      patientId: new mongoose.Types.ObjectId(E2E_IDS.patientAId),
+      items: [{ description: "OPD Consultation", quantity: 1, unitPrice: 1200, lineTotal: 1200 }],
+      subtotal: 1200,
+      discountTotal: 0,
+      taxTotal: 0,
+      total: 1200,
+      paidAmount: 1000,
+      outstandingBalance: 200,
+      status: "PARTIALLY_PAID",
+    },
+    {
+      hospitalId: hospitalB._id,
+      invoiceNumber: "INV-E2E-B1",
+      patientId: new mongoose.Types.ObjectId(E2E_IDS.patientBId),
+      items: [
+        { description: "Hospital B Isolation", quantity: 1, unitPrice: 9500, lineTotal: 9500 },
+      ],
+      subtotal: 9500,
+      discountTotal: 0,
+      taxTotal: 0,
+      total: 9500,
+      paidAmount: 9500,
+      outstandingBalance: 0,
+      status: "PAID",
+    },
+  ]);
+
+  await Payment.create([
+    {
+      hospitalId: hospitalA._id,
+      paymentNumber: "PAY-E2E-A1",
+      invoiceId: invA._id,
+      patientId: new mongoose.Types.ObjectId(E2E_IDS.patientAId),
+      amount: 1200,
+      method: "UPI",
+      receivedBy: accountantUser._id,
+      status: "PARTIALLY_REFUNDED",
+      refunds: [{ amount: 200, reason: "E2E partial refund", authorisedBy: accountantUser._id }],
+    },
+    {
+      hospitalId: hospitalB._id,
+      paymentNumber: "PAY-E2E-B1",
+      invoiceId: invB._id,
+      patientId: new mongoose.Types.ObjectId(E2E_IDS.patientBId),
+      amount: 9500,
+      method: "CARD",
+      receivedBy: accountantUser._id,
+      status: "COMPLETED",
     },
   ]);
 };
