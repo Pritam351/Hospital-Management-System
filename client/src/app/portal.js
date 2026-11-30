@@ -321,7 +321,7 @@ const bindShell = () => {
       closeSidebar();
       const user = getSessionUser();
       const roleName = user?.role ? roleLabel(user.role) : "User";
-      await signOut();
+      try { await signOut(); } catch (_) { /* session already cleared in finally */ }
       history.pushState({}, "", "/login");
       await route();
       showToast(`Signed out successfully (${roleName})`, "neutral");

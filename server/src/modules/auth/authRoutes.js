@@ -16,7 +16,7 @@ router.post("/login", authRateLimit, validateLogin, login);
 router.post("/refresh", authRateLimit, csrfOriginCheck, refresh);
 
 // Cookie-authenticated logout (must succeed even when access token is expired)
-router.post("/logout", authRateLimit, csrfOriginCheck, logout);
+router.post("/logout", csrfOriginCheck, logout);
 
 // Current authenticated user
 router.get("/me", authenticate, getCurrentUser);
