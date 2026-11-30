@@ -34,7 +34,12 @@ const pageFor = (path) => {
   if (hospital) return detail("hospital", hospital[1]);
   const doctor = path.match(/^\/doctors\/([^/]+)$/);
   if (doctor) return detail("doctor", doctor[1]);
-  return `<section class="section state"><h1>Page not found</h1><p>The page you requested is unavailable.</p><a class="button button-primary" href="/" data-link>Return home</a></section>`;
+  return `<section class="section state" style="min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1.2rem;padding:4rem 1.5rem;">
+    <div style="font-size:6rem;font-weight:800;color:var(--primary,#0d7c66);line-height:1;letter-spacing:-4px;">404</div>
+    <h1 style="font-size:1.6rem;font-weight:700;margin:0;">Page not found</h1>
+    <p style="color:var(--muted,#6b7280);max-width:380px;margin:0;">The page you're looking for doesn't exist or has been moved. Check the URL and try again.</p>
+    <a class="button button-primary" href="/" data-link style="margin-top:.5rem;">Return to home</a>
+  </section>`;
 };
 
 const text = (value) => String(value || "").replace(/[&<>]/g, "");
