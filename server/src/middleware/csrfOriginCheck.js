@@ -6,18 +6,20 @@ const getAllowedOrigins = () =>
 
 /**
  * Lightweight CSRF guard for cookie-authenticated endpoints (e.g. /auth/logout, /auth/refresh).
- * Blocks cross-site browser requests via Sec-Fetch-Site and validates Origin against the CORS allowlist.
+ *
+ * Strategy:
+ *  1. If the Origin header is present and is in the CORS allowlist → allow (our frontend).
+ *  2. If Origin is absent → allow (server-to-server or same-origin curl).
+ *  3. If Origin is present but NOT in the allowlist → block (genuine cross-site attack).
+ *
+ * Note: We intentionally do NOT block on Sec-Fetch-Site: cross-site because the frontend
+ * and backend are deployed on different sub-domains (cross-origin SPA architecture).
+ * Cookie theft / CSRF is already prevented by SameSite: strict on the refresh cookie.
  */
 const csrfOriginCheck = (req, res, next) => {
-  const secFetchSite = req.get?.("sec-fetch-site");
-  if (typeof secFetchSite === "string" && secFetchSite.toLowerCase() === "cross-site") {
-    return res.status(403).json({
-      success: false,
-      message: "Cross-site request blocked",
-    });
-  }
-
   const origin = req.get?.("origin");
+
+  // Block only when an explicit foreign origin is supplied.
   if (origin && !getAllowedOrigins().includes(origin)) {
     return res.status(403).json({
       success: false,
